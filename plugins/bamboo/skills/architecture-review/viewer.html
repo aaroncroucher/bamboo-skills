@@ -1,0 +1,830 @@
+<title>{{TITLE}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* One screen, no page scroll. The diagram fills it; a slim path bar on top, a floating
+   toolbar at the bottom, and cards that float over the diagram when asked for.
+   Colour means status only (added, removed, changed); blue is interaction. */
+:root {
+  --bg: #f4f6f9; --surface: #ffffff; --surface-2: #e9edf3; --group: #eef2f7; --fg: #151c2a; --muted: #5a6478; --line: #cfd6e0;
+  --accent: #2153d1; --accent-soft: #e2e9fd; --on-accent: #ffffff;
+  --added: #1b7f45; --added-bg: #dff2e6; --removed: #c22b37; --removed-bg: #fbe3e5;
+  --changed: #a35f00; --changed-bg: #fbedd3; --same: #7a8597;
+  --shadow: 0 6px 24px rgba(20, 30, 50, .16);
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1219; --surface: #161d28; --surface-2: #212a37; --group: #131a24; --fg: #e4e8ef; --muted: #9aa4b4; --line: #2e3847;
+    --accent: #86a8ff; --accent-soft: #1c2948; --on-accent: #0d1219;
+    --added: #52c682; --added-bg: #15301f; --removed: #f2727c; --removed-bg: #3a191d;
+    --changed: #f1ab3e; --changed-bg: #392a12; --same: #8a95a6; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1219; --surface: #161d28; --surface-2: #212a37; --group: #131a24; --fg: #e4e8ef; --muted: #9aa4b4; --line: #2e3847;
+  --accent: #86a8ff; --accent-soft: #1c2948; --on-accent: #0d1219;
+  --added: #52c682; --added-bg: #15301f; --removed: #f2727c; --removed-bg: #3a191d;
+  --changed: #f1ab3e; --changed-bg: #392a12; --same: #8a95a6; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+html { height: 100%; box-sizing: border-box; }
+*, *::before, *::after { box-sizing: inherit; }
+body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.4; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#app { position: relative; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+
+/* Path bar: where you are, tap a level to collapse back to it. */
+.pathbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); min-width: 0; }
+.crumbs { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; }
+.crumbs::-webkit-scrollbar { display: none; }
+.crumbs button { border: 0; background: none; padding: 4px 6px; border-radius: 6px; color: var(--accent); white-space: nowrap; cursor: pointer; font-weight: 500; }
+.crumbs button[aria-current="true"] { color: var(--fg); font-weight: 600; }
+.crumbs .sep { color: var(--muted); }
+.legend { display: flex; gap: 6px; flex-shrink: 0; font-family: var(--font-mono); font-size: 12px; font-weight: 600; }
+.legend span { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; border: 1.5px solid; }
+.legend .a { color: var(--added); background: var(--added-bg); }
+.legend .r { color: var(--removed); background: var(--removed-bg); border-style: dashed; }
+.legend .c { color: var(--changed); background: var(--changed-bg); }
+
+.stage { position: relative; min-height: 0; overflow: hidden; }
+#cy { position: absolute; inset: 0; }
+.overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.badge { position: absolute; pointer-events: auto; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 1.5px solid currentColor; background: var(--surface); display: grid; place-items: center; cursor: pointer; padding: 0; font: italic 600 12px Georgia, "Times New Roman", serif; color: var(--muted); }
+.badge.added { color: var(--added); } .badge.removed { color: var(--removed); } .badge.changed { color: var(--changed); }
+.badge.close { font: 600 13px var(--font-body); color: var(--fg); background: var(--surface-2); border-color: var(--line); }
+.overlay.playing .badge { opacity: .3; }
+.badge::after { content: ""; position: absolute; inset: -9px; } /* a 40px touch target */
+
+/* Floating toolbar and player */
+.dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 4px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); z-index: 5; }
+.tb { border: 0; background: none; min-width: 44px; height: 40px; padding: 0 10px; border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 500; white-space: nowrap; }
+.tb[aria-expanded="true"], .tb.on { background: var(--accent-soft); color: var(--accent); }
+.tb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tb.big { min-width: 56px; height: 50px; }
+.tb.big svg { width: 24px; height: 24px; }
+.tb.primary { background: var(--accent); color: var(--on-accent); }
+.tb:disabled { opacity: .35; cursor: default; }
+.tb .n { font-family: var(--font-mono); font-size: 12px; font-weight: 600; }
+.tb.ready { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; animation: invite 1.6s ease-in-out infinite; }
+@keyframes invite { 50% { box-shadow: 0 0 0 4px var(--accent) inset; } }
+@media (prefers-reduced-motion: reduce) { .tb.ready { animation: none; } }
+.count { font-family: var(--font-mono); font-size: 12px; color: var(--muted); padding: 0 6px; align-self: center; font-variant-numeric: tabular-nums; }
+.dots { display: flex; gap: 3px; align-items: center; padding: 0 4px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.dots i.done { background: var(--muted); } .dots i.now { background: var(--accent); width: 8px; height: 8px; }
+
+/* Menus and the info card float over the diagram. */
+.pop { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom, 0px)); width: min(360px, calc(100% - 24px)); max-height: 55%; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; z-index: 6; }
+.pop h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 8px 10px 4px; }
+.opt { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 10px; border-radius: 10px; cursor: pointer; min-height: 44px; }
+.opt:hover { background: var(--surface-2); }
+.opt[aria-checked="true"] { color: var(--accent); font-weight: 600; }
+.opt .k { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.k.refactor { background: var(--changed); } .k.watch { background: var(--accent); } .k.direction { background: var(--added); }
+.opt input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+.opt a { color: var(--accent); }
+.card { position: absolute; left: 12px; right: 12px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); max-width: 420px; max-height: 50%; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; display: grid; gap: 8px; z-index: 6; }
+.card .top { display: flex; gap: 6px; align-items: center; }
+.card .x { margin-left: auto; border: 0; background: var(--surface-2); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; flex-shrink: 0; }
+.card h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.card p { margin: 0; }
+.card .path { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.card .why { color: var(--muted); font-size: 13px; }
+.card .more { border: 0; background: none; color: var(--accent); padding: 0; cursor: pointer; font-weight: 500; }
+.card .lbl { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-top: 2px; }
+.card .facts { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.card .facts b { color: var(--fg); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 500; border: 1px solid transparent; white-space: nowrap; background: var(--surface-2); color: var(--muted); }
+.chip.added { background: var(--added-bg); color: var(--added); border-color: var(--added); }
+.chip.removed { background: var(--removed-bg); color: var(--removed); border-color: var(--removed); }
+.chip.changed { background: var(--changed-bg); color: var(--changed); border-color: var(--changed); }
+a.chip { text-decoration: none; font-family: var(--font-mono); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; min-height: 38px; padding: 0 14px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; text-decoration: none; color: var(--fg); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); padding: 24px; text-align: center; }
+@media (min-width: 900px) { .card { left: 16px; right: auto; width: 400px; bottom: 16px; max-height: calc(100% - 32px); } .pop { left: auto; right: 16px; transform: none; bottom: 72px; } }
+</style>
+
+<div id="app">
+  <div class="pathbar"><nav class="crumbs" id="crumbs" aria-label="Level"></nav><div class="legend" aria-label="Legend: added, removed, changed"><span class="a" title="Added">+</span><span class="r" title="Removed">−</span><span class="c" title="Changed">~</span></div></div>
+  <div class="stage" id="stage">
+    <div id="cy" aria-label="Architecture diagram"></div>
+    <div class="overlay" id="overlay"></div>
+    <div class="msg" id="msg">Loading…</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dagre@0.8.5/dist/dagre.min.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const stage = $('stage'), overlay = $('overlay'), msg = $('msg');
+  let facts, review;
+  try {
+    [facts, review] = await Promise.all(['facts.json', 'review.json'].map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); })));
+    if (typeof cytoscape !== 'function' || typeof dagre !== 'object') throw new Error('the diagram library did not load');
+  } catch (e) { msg.textContent = 'The review did not load: ' + (e.message || e); return; }
+  try { await document.fonts.ready; } catch (_) {}
+
+  // ---------- Model ----------
+  const N = facts.nodes;
+  for (const x of review.externals || []) {
+    N[x.id] = { id: x.id, kind: 'external', label: x.label, parent: 'system', children: [], status: x.status };
+    if (!N.system.children.includes(x.id)) N.system.children.push(x.id);
+  }
+  // Tier labels: the agent's arrangement of a level into named rows (review.tiers).
+  for (const scope in review.tiers || {}) (review.tiers[scope] || []).forEach((t, i) => { const id = 'tier:' + scope + ':' + i; N[id] = { id, kind: 'tier', label: t.label, parent: scope, children: [], status: 'unchanged' }; });
+  // A workflow is a call tree; the walk-through is its calls and, as the stack unwinds, their returns.
+  for (const sq of review.sequences || []) {
+    const ev = [];
+    // frames: where each call still waiting to return is running, at that event.
+    const walk = (c, chain) => {
+      ev.push({ kind: 'call', from: c.from, to: c.to, label: c.label, frames: [...chain, c.to] });
+      (c.calls || []).forEach((x) => walk(x, [...chain, c.to]));
+      if (c.returns) ev.push({ kind: 'return', from: c.to, to: c.from, label: c.returns, frames: chain });
+    };
+    (sq.calls || []).forEach((c) => walk(c, [c.from]));
+    sq.events = sq.events || ev;
+  }
+  const aboutOf = (id) => (review.about || {})[id] || N[id].about || null;
+  const notes = Object.assign({}, ...(review.externals || []).filter((x) => x.note).map((x) => ({ [x.id]: { what: x.note } })), review.notes || {});
+  const prTitle = Object.fromEntries(facts.prs.map((p) => [String(p.id), p.title]));
+  const pathCache = {};
+  const pathTo = (id) => pathCache[id] || (pathCache[id] = (() => { const p = []; let n = N[id]; while (n) { p.unshift(n.id); n = N[n.parent]; } return p; })());
+  const testCache = {};
+  const testOnly = (id) => id in testCache ? testCache[id] : (testCache[id] = (() => { const n = N[id]; if (n.kind === 'file') return !!n.test; if (n.kind === 'external') return false; if (n.tests) return true; return n.children.length > 0 && n.children.every(testOnly); })());
+  const hasKids = (id) => N[id].kind !== 'external' && N[id].kind !== 'file' && kidsOf(id).length > 0;
+
+  const prefs = { tests: false, unchanged: true, types: true };
+  try { Object.assign(prefs, JSON.parse(localStorage.getItem('arch-review-v2') || '{}')); } catch (_) {}
+  const savePrefs = () => { try { localStorage.setItem('arch-review-v2', JSON.stringify(prefs)); } catch (_) {} };
+  const state = { stack: [], mode: 'diff', selected: null, menu: null, seq: null, step: 0, auto: [], lit: [] };
+
+  const eligible = (id) => (prefs.tests || !testOnly(id)) && (prefs.unchanged || N[id].status !== 'unchanged' || id === state.selected);
+  const kidsOf = (id) => N[id].children.filter(eligible);
+  const edgeOk = (e) => N[e[0]] && N[e[1]] && (prefs.tests || !(N[e[0]].test || N[e[1]].test)) && (prefs.types || !e[2]);
+
+  // ---------- Layout ----------
+  // Each level is laid out once with dagre. Expanding a node grows it in place and slides
+  // everything else straight out of its way (right of it moves right, above moves up),
+  // so every other node keeps its position relative to its neighbours. Collapsing undoes it.
+  const PAD = 12, HEAD = 22, GAP = 18;
+  const sym = (s) => ({ added: '+\u00a0', removed: '−\u00a0', changed: '~\u00a0' }[s] || '');
+  function meta(n) {
+    if (n.kind === 'tier') return '';
+    if (n.kind === 'external') return 'outside';
+    if (n.kind === 'file') {
+      const l = n.lines;
+      if (state.mode === 'before') return l.before + ' lines';
+      if (state.mode === 'after') return l.after + ' lines';
+      return n.status === 'added' ? l.after + ' lines' : n.status === 'removed' ? l.before + ' lines' : n.status === 'changed' ? '+' + l.add + ' −' + l.del : l.after + ' lines';
+    }
+    const s = n.stats;
+    if (state.mode === 'before') return s.filesBefore + ' files';
+    if (state.mode === 'after' || n.status !== 'changed') return (n.status === 'removed' ? s.filesBefore : s.filesAfter) + ' files';
+    const p = [];
+    if (s.added) p.push('+' + s.added); if (s.changed) p.push('~' + s.changed); if (s.removed) p.push('−' + s.removed);
+    return p.length ? p.join(' ') + ' files' : 'tests only';
+  }
+  const nodeLabel = (n) => n.kind === 'tier' ? n.label.toUpperCase() : (state.mode === 'diff' ? sym(n.status) : '') + n.label;
+  // Narrow nodes whose names wrap, so a level fits a phone screen.
+  const sizeCache = new Map();
+  const sizeOf = (id) => {
+    const key = id + state.mode; if (sizeCache.has(key)) return sizeCache.get(key);
+    const n = N[id]; const name = nodeLabel(n), m = meta(n);
+    if (n.kind === 'tier') { const out = { w: name.length * 6.6 + 6, h: 14 }; sizeCache.set(key, out); return out; }
+    const word = Math.max(...name.split(' ').map((t) => t.length)); // never break inside a word
+    const w = Math.max(78, Math.min(176, 18 + Math.max(Math.min(name.length, 17), word, m.length) * 6.4));
+    const per = Math.max(6, Math.floor((w - 14) / 6.4));
+    const lines = Math.ceil(name.length / per) + 1;
+    const out = { w, h: 14 + lines * 14 };
+    sizeCache.set(key, out); return out;
+  };
+
+  function levelEdges(scope, kids) {
+    const set = new Set(kids), seen = new Map();
+    const under = (f) => { const p = pathTo(f); const i = p.indexOf(scope); return i >= 0 ? p[i + 1] : null; };
+    for (const e of facts.edges.after.concat(facts.edges.before)) {
+      if (!edgeOk(e)) continue;
+      const a = under(e[0]), b = under(e[1]);
+      if (a && b && a !== b && set.has(a) && set.has(b)) seen.set(a + '>' + b, [a, b]);
+    }
+    if (scope === 'system') for (const r of review.runtime || []) if (set.has(r.from) && set.has(r.to)) seen.set(r.from + '>' + r.to, [r.from, r.to]);
+    return [...seen.values()];
+  }
+  const portrait = () => stage.clientHeight >= stage.clientWidth * 0.9;
+  const levelCache = new Map();
+  // Lay a level out both ways and keep the one that fits the screen at the larger zoom.
+  function layoutLevel(scope) {
+    const key = scope + '|' + JSON.stringify(prefs) + '|' + state.mode + '|' + portrait();
+    if (levelCache.has(key)) return levelCache.get(key);
+    const W = Math.max(300, stage.clientWidth - 40), H = Math.max(300, stage.clientHeight - 110);
+    const fit = (L) => Math.min(W / Math.max(1, L.w), H / Math.max(1, L.h));
+    let out;
+    if ((review.tiers || {})[scope]) out = layoutTiers(scope, W, H);
+    else { const a = layoutDir(scope, 'TB'), b = layoutDir(scope, 'LR'); out = fit(b) > fit(a) * 1.05 ? b : a; }
+    levelCache.set(key, out);
+    return out;
+  }
+  // Named tiers: rows top to bottom on a portrait screen (wrapping a long row), columns left to
+  // right on a landscape one. Each tier is labelled; parts the tiers don't name go last.
+  function layoutTiers(scope, W, H) {
+    const kids = kidsOf(scope); const placed = new Set();
+    const tiers = review.tiers[scope].map((t, i) => { const nodes = t.nodes.filter((id) => kids.includes(id)); nodes.forEach((id) => placed.add(id)); return { id: 'tier:' + scope + ':' + i, nodes }; });
+    const rest = kids.filter((id) => !placed.has(id));
+    if (rest.length) tiers[tiers.length - 1].nodes.push(...rest);
+    const pos = {}; const G = 12, LBL = 18, TG = 22;
+    const used = tiers.filter((t) => t.nodes.length);
+    if (!used.length) return layoutDir(scope, 'TB');
+    if (portrait()) {
+      const maxW = Math.max(300, (W - 10) * 1.35); // keep a tier on one row unless it is much wider than the screen
+      const rows = used.map((t) => { const lines = [[]]; let w = 0; for (const id of t.nodes) { const s = sizeOf(id); if (lines[lines.length - 1].length && w + s.w > maxW) { lines.push([]); w = 0; } lines[lines.length - 1].push(id); w += s.w + G; } return { t, lines }; });
+      const lineW = (l) => l.reduce((a, id) => a + sizeOf(id).w, 0) + G * (l.length - 1);
+      const widest = Math.max(...rows.flatMap((r) => r.lines.map(lineW)));
+      let y = 0;
+      for (const r of rows) {
+        const ls = sizeOf(r.t.id); pos[r.t.id] = { x: -widest / 2 + ls.w / 2, y: y + ls.h / 2 }; y += LBL;
+        for (const l of r.lines) { const h = Math.max(...l.map((id) => sizeOf(id).h)); let x = -lineW(l) / 2; for (const id of l) { const s = sizeOf(id); pos[id] = { x: x + s.w / 2, y: y + h / 2 }; x += s.w + G; } y += h + G; }
+        y += TG - G;
+      }
+      return center(pos);
+    }
+    const maxH = Math.max(240, H - 30);
+    let x = 0;
+    for (const t of used) {
+      const cols = [[]]; let h = 0;
+      for (const id of t.nodes) { const s = sizeOf(id); if (cols[cols.length - 1].length && h + s.h > maxH) { cols.push([]); h = 0; } cols[cols.length - 1].push(id); h += s.h + G; }
+      const ls = sizeOf(t.id); const colW = cols.map((c) => Math.max(...c.map((id) => sizeOf(id).w)));
+      const total = colW.reduce((a, b) => a + b, 0) + G * (cols.length - 1);
+      pos[t.id] = { x: x + ls.w / 2, y: -maxH / 2 - LBL + ls.h / 2 };
+      cols.forEach((c, i) => { const ch = c.reduce((a, id) => a + sizeOf(id).h, 0) + G * (c.length - 1); let yy = -ch / 2; const cx = x + colW.slice(0, i).reduce((a, b) => a + b + G, 0) + colW[i] / 2; for (const id of c) { const s = sizeOf(id); pos[id] = { x: cx, y: yy + s.h / 2 }; yy += s.h + G; } });
+      x += Math.max(total, ls.w) + 34;
+    }
+    return center(pos);
+  }
+  function center(pos) {
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const id in pos) { const s = sizeOf(id), p = pos[id]; x1 = Math.min(x1, p.x - s.w / 2); x2 = Math.max(x2, p.x + s.w / 2); y1 = Math.min(y1, p.y - s.h / 2); y2 = Math.max(y2, p.y + s.h / 2); }
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+    for (const id in pos) { pos[id].x -= cx; pos[id].y -= cy; }
+    return { pos, w: x2 - x1, h: y2 - y1 };
+  }
+  function layoutDir(scope, dir) {
+    const kids = kidsOf(scope);
+    const edges = levelEdges(scope, kids);
+    const linked = new Set(edges.flat());
+    const g = new dagre.graphlib.Graph();
+    g.setGraph({ rankdir: dir, nodesep: dir === 'TB' ? 14 : 12, ranksep: dir === 'TB' ? 30 : 34, marginx: 0, marginy: 0 });
+    g.setDefaultEdgeLabel(() => ({}));
+    const loose = [];
+    for (const k of kids) { const s = sizeOf(k); if (linked.has(k) || kids.length <= 2) g.setNode(k, { width: s.w, height: s.h }); else loose.push(k); }
+    for (const [a, b] of edges) g.setEdge(a, b);
+    if (g.nodeCount()) dagre.layout(g);
+    const pos = {};
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const grow = (x, y, s) => { minX = Math.min(minX, x - s.w / 2); maxX = Math.max(maxX, x + s.w / 2); minY = Math.min(minY, y - s.h / 2); maxY = Math.max(maxY, y + s.h / 2); };
+    for (const k of g.nodes()) { const p = g.node(k); pos[k] = { x: p.x, y: p.y }; grow(p.x, p.y, sizeOf(k)); }
+    // Nodes with no edges at this level sit in a grid under the graph, about as wide as it.
+    if (loose.length) {
+      const order = { added: 0, changed: 1, removed: 2, unchanged: 3 };
+      loose.sort((a, b) => order[N[a].status] - order[N[b].status] || N[a].label.localeCompare(N[b].label));
+      const cw = Math.max(...loose.map((k) => sizeOf(k).w)) + GAP, rh = Math.max(...loose.map((k) => sizeOf(k).h)) + GAP;
+      const graphW = isFinite(minX) ? maxX - minX : 0;
+      const target = portrait() ? Math.max(2, Math.round(Math.sqrt(loose.length * 0.8))) : Math.max(2, Math.round(Math.sqrt(loose.length * 2)));
+      const cols = Math.max(1, Math.min(loose.length, Math.max(target, Math.floor((graphW + GAP) / cw))));
+      const x0 = isFinite(minX) ? minX : 0, y0 = isFinite(maxY) ? maxY + GAP + 21 : 21;
+      loose.forEach((k, i) => { const x = x0 + (i % cols) * cw + cw / 2 - GAP / 2, y = y0 + Math.floor(i / cols) * rh; pos[k] = { x, y }; grow(x, y, sizeOf(k)); });
+    }
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    for (const k in pos) { pos[k].x -= cx; pos[k].y -= cy; }
+    return { pos, w: maxX - minX, h: maxY - minY };
+  }
+  function computeLayout(stack) {
+    const pos = {}; const groups = {};
+    const top = layoutLevel('system');
+    for (const k in top.pos) pos[k] = { ...top.pos[k] };
+    for (const X of stack) {
+      if (!pos[X]) break;
+      const L = layoutLevel(X); const s = sizeOf(X); const c = pos[X];
+      const W = L.w + 2 * PAD, H = L.h + 2 * PAD + HEAD;
+      const dx = Math.max(0, (W - s.w) / 2), dy = Math.max(0, (H - s.h) / 2);
+      for (const k in pos) { if (k === X) continue; const p = pos[k]; p.x += Math.sign(p.x - c.x) * dx; p.y += Math.sign(p.y - c.y) * dy; }
+      delete pos[X];
+      groups[X] = { x: c.x, y: c.y, w: W, h: H };
+      for (const k in L.pos) pos[k] = { x: c.x + L.pos[k].x, y: c.y + L.pos[k].y + HEAD / 2 };
+    }
+    return { pos, groups };
+  }
+
+  // ---------- Diagram ----------
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  function styles() {
+    const C = { bg: css('--bg'), surface: css('--surface'), group: css('--group'), fg: css('--fg'), muted: css('--muted'), line: css('--line'), accent: css('--accent'), added: css('--added'), addedBg: css('--added-bg'), removed: css('--removed'), removedBg: css('--removed-bg'), changed: css('--changed'), changedBg: css('--changed-bg'), same: css('--same') };
+    const font = getComputedStyle(document.body).fontFamily;
+    return [
+      { selector: 'node', style: { shape: 'round-rectangle', width: 'data(w)', height: 'data(h)', 'background-color': C.surface, 'border-width': 1.5, 'border-color': C.line, label: 'data(label)', 'text-wrap': 'wrap', 'text-max-width': 'data(w)', 'font-family': font, 'font-size': 11.5, 'font-weight': 500, color: C.fg, 'text-valign': 'center', 'text-halign': 'center', 'line-height': 1.3 } },
+      { selector: 'node.external', style: { shape: 'barrel' } },
+      { selector: 'node.tier', style: { 'background-opacity': 0, 'border-width': 0, color: C.muted, 'font-size': 9.5, 'font-weight': 600, 'text-wrap': 'none', events: 'no', 'text-halign': 'center' } },
+      { selector: 'node.added', style: { 'background-color': C.addedBg, 'border-color': C.added } },
+      { selector: 'node.removed', style: { 'background-color': C.removedBg, 'border-color': C.removed, 'border-style': 'dashed' } },
+      { selector: 'node.changed', style: { 'background-color': C.changedBg, 'border-color': C.changed } },
+      { selector: 'node.neutral', style: { 'background-color': C.surface, 'border-color': C.line, 'border-style': 'solid' } },
+      { selector: 'node:parent', style: { 'background-color': C.group, 'background-opacity': 1, label: 'data(title)', 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -3, 'font-weight': 600, 'font-size': 13, 'text-wrap': 'none', 'text-max-width': 1000, padding: PAD, 'border-width': 2, shape: 'round-rectangle', 'compound-sizing-wrt-labels': 'exclude' } },
+      { selector: 'node:parent.added', style: { 'background-color': C.group } },
+      { selector: 'node:parent.changed', style: { 'background-color': C.group } },
+      { selector: 'node:parent.removed', style: { 'background-color': C.group } },
+      { selector: 'node:selected', style: { 'border-color': C.accent, 'border-width': 3, 'overlay-opacity': 0 } },
+      { selector: 'node.lit', style: { 'border-color': C.accent, 'border-width': 3.5, 'border-style': 'solid' } },
+      { selector: 'edge', style: { width: 1.1, 'line-color': C.same, 'target-arrow-color': C.same, 'target-arrow-shape': 'triangle', 'arrow-scale': 0.7, 'curve-style': 'bezier', opacity: 0.35 } },
+      { selector: 'edge.added', style: { 'line-color': C.added, 'target-arrow-color': C.added, width: 2, opacity: 0.9 } },
+      { selector: 'edge.removed', style: { 'line-color': C.removed, 'target-arrow-color': C.removed, width: 2, 'line-style': 'dashed', opacity: 0.9 } },
+      { selector: 'edge.far', style: { opacity: 0.12 } },
+      { selector: 'edge.typeonly', style: { 'line-style': 'dotted' } },
+      { selector: 'edge.runtime', style: { width: 2.6, label: 'data(label)', 'font-family': font, 'font-size': 9.5, color: C.muted, 'text-background-color': C.bg, 'text-background-opacity': 1, 'text-background-padding': 2 } },
+      { selector: 'edge.neutral', style: { 'line-color': C.same, 'target-arrow-color': C.same, width: 1.3, opacity: 0.6 } },
+      { selector: 'edge.runtime.unchanged', style: { opacity: 0.6 } },
+      { selector: '.dim', style: { opacity: 0.18 } },
+      { selector: '.trail', style: { opacity: 0.55 } },
+      { selector: 'edge.step', style: { 'line-color': C.accent, 'target-arrow-color': C.accent, width: 3.5, 'line-style': 'solid', 'arrow-scale': 1.1, 'z-index': 999, opacity: 1, label: 'data(label)', 'font-family': css('--font-mono') || 'monospace', 'font-size': 10, color: C.accent, 'text-background-color': C.bg, 'text-background-opacity': 1, 'text-background-padding': 3, 'text-background-shape': 'round-rectangle' } },
+      { selector: 'edge.step.return', style: { width: 2.6, 'line-style': 'dashed', 'line-dash-pattern': [7, 5], 'target-arrow-shape': 'vee', 'font-style': 'italic' } },
+      { selector: 'node.ahead', style: { 'underlay-color': C.accent, 'underlay-opacity': 0.22, 'underlay-padding': 7, 'underlay-shape': 'round-rectangle', opacity: 1 } },
+      { selector: 'node.hidden, edge.hidden', style: { display: 'none' } },
+    ];
+  }
+  const cy = cytoscape({ container: $('cy'), style: styles(), minZoom: 0.2, maxZoom: 2.5, wheelSensitivity: 0.25, boxSelectionEnabled: false, autoungrabify: true, autounselectify: false, selectionType: 'single' });
+  msg.hidden = true;
+  $('cy').cy = cy; // for automated checks
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const restyle = () => cy.style(styles());
+  mq.addEventListener && mq.addEventListener('change', restyle);
+  new MutationObserver(restyle).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DUR = reduce ? 0 : 380;
+
+  const nodeClasses = (id) => {
+    const n = N[id];
+    if (n.kind === 'tier') return 'tier';
+    const hide = (state.mode === 'before' && n.status === 'added') || (state.mode === 'after' && n.status === 'removed');
+    return [state.mode === 'diff' ? n.status : 'neutral', n.kind === 'external' ? 'external' : '', hide ? 'hidden' : ''].join(' ');
+  };
+  function frontierOf(id) { const p = pathTo(id); for (let i = p.length - 1; i >= 0; i--) if (cy.getElementById(p[i]).nonempty()) return p[i]; return null; }
+
+  function edgesFor() {
+    const out = new Map();
+    const leaf = (f) => { const p = pathTo(f); for (let i = p.length - 1; i > 0; i--) { const el = cy.getElementById(p[i]); if (el.nonempty()) return el.isParent() ? null : p[i]; } return null; };
+    for (const [side, list] of [['before', facts.edges.before], ['after', facts.edges.after]]) {
+      for (const e of list) {
+        if (!edgeOk(e)) continue;
+        const a = leaf(e[0]), b = leaf(e[1]);
+        if (!a || !b || a === b) continue;
+        const k = a + '>' + b;
+        const r = out.get(k) || { a, b, before: 0, after: 0, t: true };
+        r[side]++; r.t = r.t && !!e[2]; out.set(k, r);
+      }
+    }
+    const els = [];
+    for (const r of out.values()) {
+      const st = r.before && !r.after ? 'removed' : !r.before && r.after ? 'added' : 'unchanged';
+      if ((state.mode === 'before' && st === 'added') || (state.mode === 'after' && st === 'removed')) continue;
+      const focus = state.stack[state.stack.length - 1];
+      const inFocus = (x) => !focus || pathTo(x).includes(focus);
+      els.push({ group: 'edges', data: { id: 'i:' + r.a + '>' + r.b, source: r.a, target: r.b }, classes: (state.mode === 'diff' ? st : 'neutral') + (r.t ? ' typeonly' : '') + (inFocus(r.a) || inFocus(r.b) ? '' : ' far') });
+    }
+    for (const r of review.runtime || []) {
+      if (cy.getElementById(r.from).empty() || cy.getElementById(r.to).empty()) continue;
+      if ((state.mode === 'before' && r.status === 'added') || (state.mode === 'after' && r.status === 'removed')) continue;
+      els.push({ group: 'edges', data: { id: 'r:' + r.from + '>' + r.to, source: r.from, target: r.to, label: r.label }, classes: 'runtime ' + (state.mode === 'diff' ? (r.status === 'changed' ? 'unchanged' : r.status) : 'neutral') });
+    }
+    return els;
+  }
+
+  let busy = Promise.resolve();
+  function apply(stack, opts = {}) {
+    // A failed layout must not wedge every later tap: recover, and say what went wrong.
+    busy = busy.catch(() => {}).then(() => applyNow(stack, opts)).catch((e) => {
+      console.error(e);
+      msg.hidden = false; msg.textContent = 'Something went wrong drawing this level: ' + (e && e.message || e) + '. Tap a level in the path bar to go back.';
+      setTimeout(() => { msg.hidden = true; }, 4000);
+    });
+    return busy;
+  }
+  async function applyNow(stack, { focus = null, fit = false } = {}) {
+    levelCache.clear(); sizeCache.clear();
+    stack = stack.filter((id, i) => eligible(id) && hasKids(id) && (i === 0 ? N[id].parent === 'system' : N[id].parent === stack[i - 1]));
+    state.stack = stack;
+    const { pos, groups } = computeLayout(stack);
+    const want = new Set([...Object.keys(pos), ...Object.keys(groups)]);
+    const parentOf = (id) => { const p = N[id].parent; return groups[p] ? p : undefined; };
+    // Nodes leaving: slide into the node that now stands for them, fade, then go.
+    const leaving = cy.nodes().filter((n) => !want.has(n.id()));
+    const anims = [];
+    leaving.forEach((n) => {
+      const f = pathTo(n.id()).find((a) => pos[a]);
+      const to = f ? pos[f] : n.position();
+      anims.push(n.animation({ position: { x: to.x, y: to.y }, style: { opacity: 0 }, duration: DUR, easing: 'ease-in-out-cubic' }).play().promise());
+    });
+    cy.edges().remove();
+    // Groups: make sure every expanded node exists (it was a leaf a moment ago).
+    for (const id of stack) {
+      const el = cy.getElementById(id);
+      const data = { id, title: nodeLabel(N[id]), w: 10, h: 10 };
+      if (el.empty()) cy.add({ group: 'nodes', data: { ...data, parent: parentOf(id) }, position: { x: groups[id].x, y: groups[id].y }, classes: nodeClasses(id) });
+      else el.data(data);
+    }
+    // Nodes arriving: start at the centre of the node they came out of, then spread out.
+    for (const id in pos) {
+      const el = cy.getElementById(id);
+      const n = N[id]; const s = sizeOf(id);
+      const data = { id, label: n.kind === 'tier' ? nodeLabel(n) : nodeLabel(n) + '\n' + meta(n), w: s.w, h: s.h };
+      if (el.empty()) {
+        const from = groups[n.parent] ? { x: groups[n.parent].x, y: groups[n.parent].y } : pos[id];
+        const added = cy.add({ group: 'nodes', data: { ...data, parent: parentOf(id) }, position: { x: from.x, y: from.y }, classes: nodeClasses(id), style: { opacity: 0 } });
+        anims.push(added.animation({ position: pos[id], style: { opacity: 1 }, duration: DUR, easing: 'ease-in-out-cubic' }).play().promise());
+      } else {
+        el.data(data); el.classes(nodeClasses(id));
+        if (el.data('parent') !== parentOf(id)) el.move({ parent: parentOf(id) || null });
+        // A group that is closing becomes a leaf once its children have gathered into it.
+        if (el.isParent()) continue;
+        anims.push(el.animation({ position: pos[id], style: { opacity: 1 }, duration: DUR, easing: 'ease-in-out-cubic' }).play().promise());
+      }
+    }
+    for (const id of stack) cy.getElementById(id).classes(nodeClasses(id));
+    if (focus || fit) viewport(focus ? groups[focus] : null, pos, groups);
+    await Promise.all(anims);
+    leaving.remove();
+    cy.nodes().removeStyle('opacity'); // hand opacity back to the stylesheet, so dimming works
+    cy.add(edgesFor());
+    for (const id in pos) { const el = cy.getElementById(id); if (!el.isParent()) el.position(pos[id]); }
+    if (state.selected && cy.getElementById(state.selected).empty()) state.selected = null;
+    cy.nodes().unselect(); if (state.selected) cy.getElementById(state.selected).select();
+    renderChrome();
+    paintStep();
+    scheduleBadges();
+  }
+
+  // Keep the expanded node on screen without moving the view more than needed.
+  function viewport(box, pos, groups) {
+    const W = cy.width(), H = cy.height(), m = 20, bottomUi = 70;
+    if (!box) {
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const id in pos) { const s = sizeOf(id); x1 = Math.min(x1, pos[id].x - s.w / 2); x2 = Math.max(x2, pos[id].x + s.w / 2); y1 = Math.min(y1, pos[id].y - s.h / 2); y2 = Math.max(y2, pos[id].y + s.h / 2); }
+      for (const id in groups) { const g = groups[id]; x1 = Math.min(x1, g.x - g.w / 2); x2 = Math.max(x2, g.x + g.w / 2); y1 = Math.min(y1, g.y - g.h / 2); y2 = Math.max(y2, g.y + g.h / 2); }
+      box = { x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1 };
+      const z = Math.min(1.3, (W - 2 * m) / box.w, (H - 2 * m - bottomUi) / box.h);
+      cy.animate({ zoom: z, pan: { x: W / 2 - box.x * z, y: (H - bottomUi) / 2 - box.y * z } }, { duration: DUR });
+      return;
+    }
+    let z = cy.zoom();
+    const fitZ = Math.min((W - 2 * m) / box.w, (H - 2 * m - bottomUi) / box.h);
+    // Zoom out to show the opened group, but never below a size where its labels stay legible.
+    if (box.w * z > W - 2 * m || box.h * z > H - 2 * m - bottomUi) z = Math.max(0.62, fitZ);
+    const pan = cy.pan();
+    const r = { x1: (box.x - box.w / 2) * z + pan.x, x2: (box.x + box.w / 2) * z + pan.x, y1: (box.y - box.h / 2) * z + pan.y, y2: (box.y + box.h / 2) * z + pan.y };
+    const nx = z === cy.zoom() ? pan.x + (r.x1 < m ? m - r.x1 : r.x2 > W - m ? W - m - r.x2 : 0) : W / 2 - box.x * z;
+    const ny = z === cy.zoom() ? pan.y + (r.y1 < m ? m - r.y1 : r.y2 > H - m - bottomUi ? H - m - bottomUi - r.y2 : 0) : (H - bottomUi) / 2 - box.y * z;
+    cy.animate({ zoom: z, pan: { x: nx, y: ny } }, { duration: DUR });
+  }
+
+  // ---------- Expand and collapse ----------
+  function expand(id) {
+    if (!hasKids(id)) return select(id);
+    const p = pathTo(id).slice(1);
+    closeMenus(false);
+    state.selected = null; hideCard();
+    apply(p, { focus: id });
+  }
+  function collapse(id) {
+    const i = state.stack.indexOf(id);
+    if (i < 0) return;
+    closeMenus(false);
+    state.selected = id;
+    apply(state.stack.slice(0, i)).then(() => showCard(id));
+  }
+
+  // ---------- Badges: (i) on every change, × on every open group ----------
+  const badges = new Map();
+  let badgeFrame = 0;
+  const scheduleBadges = () => { if (!badgeFrame) badgeFrame = requestAnimationFrame(() => { badgeFrame = 0; drawBadges(); }); };
+  cy.on('render viewport', scheduleBadges);
+  function badge(key, cls, text, label, onClick) {
+    let b = badges.get(key);
+    if (!b) { b = document.createElement('button'); b.type = 'button'; overlay.append(b); badges.set(key, b); }
+    b.className = 'badge ' + cls; b.textContent = text; b.setAttribute('aria-label', label); b.onclick = (ev) => { ev.stopPropagation(); onClick(); };
+    return b;
+  }
+  function drawBadges() {
+    const used = new Set();
+    const W = cy.width(), H = cy.height();
+    cy.nodes().forEach((n) => {
+      if (n.hasClass('hidden') || n.removed()) return;
+      const id = n.id(), node = N[id];
+      if (!node || node.kind === 'tier') return;
+      const bb = n.renderedBoundingBox({ includeLabels: false, includeOverlays: false });
+      if (bb.x2 < 0 || bb.y2 < 0 || bb.x1 > W || bb.y1 > H) return;
+      const group = n.isParent();
+      if (group) {
+        const top = bb.y1 + 2;
+        const b = badge('x:' + id, 'close', '×', 'Collapse ' + node.label, () => collapse(id));
+        b.style.left = (bb.x2 - 4) + 'px'; b.style.top = top + 'px'; used.add('x:' + id);
+        const i = badge('i:' + id, state.mode === 'diff' ? node.status : '', 'i', 'About ' + node.label, () => select(id)); i.style.left = (bb.x2 - 32) + 'px'; i.style.top = top + 'px'; used.add('i:' + id);
+        return;
+      }
+      if (bb.w < 40) return;
+      const i = badge('i:' + id, state.mode === 'diff' ? node.status : '', 'i', 'About ' + node.label, () => select(id));
+      i.style.left = (bb.x2 - 3) + 'px'; i.style.top = (bb.y1 + 3) + 'px'; used.add('i:' + id);
+    });
+    for (const [k, b] of badges) if (!used.has(k)) { b.remove(); badges.delete(k); }
+  }
+
+  // ---------- Taps ----------
+  cy.on('tap', 'node', (ev) => {
+    const id = ev.target.id();
+    if (ev.target.isParent()) return select(id);
+    if (hasKids(id)) expand(id); else select(id);
+  });
+  cy.on('tap', (ev) => { if (ev.target === cy) { closeMenus(); if (state.selected) { state.selected = null; cy.nodes().unselect(); hideCard(); } if (state.lit.length && !state.seq) { state.lit = []; paintStep(); } } });
+
+  // ---------- Info card ----------
+  let card = null;
+  function hideCard() { if (card) { card.remove(); card = null; } }
+  function select(id) { closeMenus(false); state.selected = id; cy.nodes().unselect(); cy.getElementById(id).select(); showCard(id); }
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  const word = { added: 'Added', removed: 'Removed', changed: 'Changed', unchanged: 'Unchanged' };
+  function kindWord(n) { return n.kind === 'external' ? 'Outside' : n.kind === 'container' ? 'Part' : n.kind === 'file' ? (n.test ? 'Test file' : 'File') : (N[n.parent].kind === 'container' || n.parent === 'system') ? 'Module' : 'Folder'; }
+  function showCard(id) {
+    hideCard();
+    const n = N[id];
+    card = el('section', 'card'); card.setAttribute('aria-label', 'About ' + n.label);
+    const top = el('div', 'top');
+    top.append(el('span', 'chip ' + n.status, sym(n.status) + word[n.status]), el('span', 'chip', kindWord(n)));
+    const sp = el('span'); sp.style.flex = '1'; top.append(sp);
+    if (cy.getElementById(id).isParent()) { const b = el('button', 'btn', 'Collapse'); b.onclick = () => collapse(id); top.append(b); }
+    else if (hasKids(id)) { const b = el('button', 'btn primary', 'Open ›'); b.onclick = () => expand(id); top.append(b); }
+    else if (n.kind === 'file') { const a = el('a', 'btn', 'Code'); a.href = 'https://github.com/' + facts.repo + '/blob/' + (n.status === 'removed' ? facts.base.sha : facts.head.sha) + '/' + facts.root + '/' + n.path; a.target = '_blank'; a.rel = 'noopener'; top.append(a); }
+    const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Close'); x.onclick = () => { state.selected = null; cy.nodes().unselect(); hideCard(); };
+    top.append(x); card.append(top, el('h3', '', n.label));
+    if (n.path) card.append(el('p', 'path', facts.root + '/' + n.path));
+    card.append(el('p', 'lbl', 'What it is'));
+    const about = aboutOf(id);
+    if (!about) card.append(el('p', 'why', 'The code has no description of this.'));
+    else {
+      // The first sentence or two; the rest behind More, so the card stays short.
+      const cut = about.length > 230 ? (about.slice(0, 230).match(/^[\s\S]*[.!?:](?=\s)/) || [about.slice(0, 200)])[0] : about;
+      const pa = el('p', '', cut);
+      card.append(pa);
+      if (cut.length < about.length) { const more = el('button', 'more', 'More'); more.onclick = () => { pa.textContent = about; more.remove(); }; pa.append(' ', more); }
+    }
+    const note = notes[id];
+    card.append(el('p', 'lbl', n.status === 'unchanged' && !note ? 'Not changed in this build' : 'What changed'));
+    if (note) { card.append(el('p', '', note.what)); if (note.why) card.append(el('p', 'why', note.why)); }
+    else if (n.status !== 'unchanged') card.append(el('p', 'why', autoNote(n)));
+    if (n.kind !== 'external') {
+      const f = el('div', 'facts');
+      const add = (k, v) => { const s = el('span'); s.append(k + ' '); const b = el('b', '', v); s.append(b); f.append(s); };
+      if (n.kind === 'file') add('Lines', n.lines.before + ' → ' + (n.status === 'removed' ? 0 : n.lines.after));
+      else { add('Files', n.stats.filesBefore + ' → ' + n.stats.filesAfter); add('Lines', k(n.stats.linesBefore) + ' → ' + k(n.stats.linesAfter)); if (n.entry) add('Interface', n.entry.status === 'unchanged' ? 'unchanged' : n.entry.status); }
+      for (const p of n.prs || []) if (typeof p === 'number') { const a = el('a', 'chip', '#' + p); a.href = 'https://github.com/' + facts.repo + '/pull/' + p; a.target = '_blank'; a.rel = 'noopener'; a.title = prTitle[String(p)] || ''; f.append(a); }
+      card.append(f);
+      const pk = n.kind === 'file' ? { added: n.pkgs.after.filter((p) => !n.pkgs.before.includes(p)), removed: n.pkgs.before.filter((p) => !n.pkgs.after.includes(p)) } : n.pkgs;
+      const deps = depChanges(id);
+      if ((pk && (pk.added.length || pk.removed.length)) || deps.length) {
+        const r = el('div', 'row');
+        for (const d of deps) r.append(el('span', 'chip ' + d.status, (d.status === 'added' ? '+ ' : '− ') + (d.dir === 'out' ? 'uses ' : 'used by ') + N[d.other].label));
+        for (const p of pk.added) r.append(el('span', 'chip added', '+ ' + p));
+        for (const p of pk.removed) r.append(el('span', 'chip removed', '− ' + p));
+        card.append(r);
+      }
+    }
+    stage.append(card);
+  }
+  const k = (x) => x >= 1000 ? (x / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(x);
+  function autoNote(n) {
+    if (n.kind === 'file') return n.status === 'added' ? 'New file.' : n.status === 'removed' ? 'Removed.' : n.status === 'changed' ? n.lines.add + ' lines added, ' + n.lines.del + ' removed.' : 'Not changed.';
+    if (n.kind === 'external') return 'Outside the codebase.';
+    if (n.status === 'unchanged') return 'Not changed.';
+    const s = n.stats, b = [];
+    if (s.added) b.push(s.added + ' added'); if (s.changed) b.push(s.changed + ' changed'); if (s.removed) b.push(s.removed + ' removed');
+    return (b.length ? 'Source files: ' + b.join(', ') + '.' : 'Only tests changed.');
+  }
+  // Dependencies gained or lost at this node's own level.
+  function depChanges(id) {
+    const n = N[id]; if (!n.parent || n.kind === 'external') return [];
+    const scope = n.parent, out = new Map();
+    const under = (f) => { const p = pathTo(f); const i = p.indexOf(scope); return i >= 0 ? p[i + 1] : null; };
+    for (const [side, list] of [['b', facts.edges.before], ['a', facts.edges.after]]) for (const e of list) {
+      if (!edgeOk(e)) continue;
+      const x = under(e[0]), y = under(e[1]);
+      if (!x || !y || x === y || (x !== id && y !== id)) continue;
+      const key = x + '>' + y; const r = out.get(key) || { other: x === id ? y : x, dir: x === id ? 'out' : 'in', b: 0, a: 0 }; r[side]++; out.set(key, r);
+    }
+    return [...out.values()].filter((r) => !r.b !== !r.a).map((r) => ({ ...r, status: r.a ? 'added' : 'removed' }));
+  }
+
+  // ---------- Dock, menus and player ----------
+  const icon = {
+    flows: '<svg viewBox="0 0 24 24"><polygon points="7 4 19 12 7 20 7 4"/></svg>',
+    findings: '<svg viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>',
+    view: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+    fit: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    prev: '<svg viewBox="0 0 24 24"><polyline points="15 5 8 12 15 19"/></svg>',
+    next: '<svg viewBox="0 0 24 24"><polyline points="9 5 16 12 9 19"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>',
+    stop: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    stepin: '<svg viewBox="0 0 24 24"><path d="M12 3v10M7.5 8.5L12 13l4.5-4.5"/><path d="M4 14v6h16v-6"/></svg>',
+  };
+  let dock = null, pop = null;
+  function tb(html, label, onClick, cls) { const b = el('button', 'tb' + (cls ? ' ' + cls : '')); b.type = 'button'; b.innerHTML = html; b.setAttribute('aria-label', label); b.title = label; b.onclick = onClick; return b; }
+  const modeName = { diff: 'Changes', before: 'Before', after: 'After' };
+  function renderChrome() {
+    // Path bar
+    const crumbs = $('crumbs'); crumbs.innerHTML = '';
+    const path = ['system', ...state.stack];
+    path.forEach((id, i) => {
+      if (i) crumbs.append(el('span', 'sep', '›'));
+      const b = el('button', '', id === 'system' ? (facts.title || 'System') : N[id].label.replace(/\/$/, ''));
+      if (i === path.length - 1) b.setAttribute('aria-current', 'true'); else b.onclick = () => apply(state.stack.slice(0, i));
+      crumbs.append(b);
+    });
+    if (!state.stack.length) crumbs.lastChild.removeAttribute('aria-current');
+    // Dock
+    if (dock) dock.remove();
+    dock = el('div', 'dock');
+    if (state.seq) {
+      const ms = macros(); const at = ms.findIndex((m) => state.step >= m.start && state.step <= m.end); const cur = ms[at];
+      const target = cur ? stepInTarget(cur) : null; const canIn = !!target;
+      dock.append(tb(icon.stop, 'Stop the workflow', () => stopSeq(), 'big'));
+      const back = tb(icon.prev, 'Back', () => stepTo(at - 1), 'big'); back.disabled = at <= 0;
+      const into = tb(icon.stepin + (canIn && cur.count > 1 ? '<span class="n">' + cur.count + '</span>' : ''), canIn ? 'Step into ' + N[target].label + (cur.count > 1 ? ' (' + cur.count + ' steps)' : '') : 'Step in', () => stepIn(), 'big' + (canIn ? ' ready' : '')); into.disabled = !canIn;
+      const fwd = tb(icon.next, 'Next', () => stepTo(at + 1), 'big primary'); fwd.disabled = at >= ms.length - 1;
+      dock.append(back, into, fwd);
+      const d = el('div', 'dots'); d.setAttribute('aria-label', 'Step ' + (at + 1) + ' of ' + ms.length);
+      if (ms.length <= 14) ms.forEach((m, i) => d.append(el('i', i === at ? 'now' : i < at ? 'done' : '')));
+      else d.append(el('span', 'count', at + 1 + '/' + ms.length));
+      dock.append(d);
+    } else {
+      const m = tb(modeName[state.mode], 'Show changes, before or after', () => toggleMenu('mode'), state.mode !== 'diff' ? 'on' : '');
+      m.setAttribute('aria-expanded', String(state.menu === 'mode'));
+      const f = tb(icon.flows, 'New workflows', () => toggleMenu('flows')); f.setAttribute('aria-expanded', String(state.menu === 'flows'));
+      const g = tb(icon.findings, 'Findings', () => toggleMenu('findings'), state.lit.length ? 'on' : ''); g.setAttribute('aria-expanded', String(state.menu === 'findings'));
+      const v = tb(icon.view, 'Filters', () => toggleMenu('view')); v.setAttribute('aria-expanded', String(state.menu === 'view'));
+      dock.append(m, f, g, v, tb(icon.fit, 'Fit to screen', () => { closeMenus(); viewportAll(); }));
+    }
+    stage.append(dock);
+    renderMenu();
+  }
+  function viewportAll() { const { pos, groups } = computeLayout(state.stack); viewport(null, pos, groups); }
+  function toggleMenu(m) { state.menu = state.menu === m ? null : m; hideCard(); renderChrome(); }
+  function closeMenus(redraw = true) { if (state.menu) { state.menu = null; if (redraw) renderChrome(); else if (pop) { pop.remove(); pop = null; } } }
+  function opt(text, onClick, checked, extra) { const b = el('button', 'opt'); b.type = 'button'; if (extra) b.append(extra); b.append(text); if (checked != null) b.setAttribute('aria-checked', String(checked)); b.setAttribute('role', checked != null ? 'menuitemradio' : 'menuitem'); b.onclick = onClick; return b; }
+  function renderMenu() {
+    if (pop) { pop.remove(); pop = null; }
+    if (!state.menu) return;
+    pop = el('div', 'pop'); pop.setAttribute('role', 'menu');
+    if (state.menu === 'mode') {
+      for (const m of ['diff', 'before', 'after']) pop.append(opt(modeName[m], () => { state.mode = m; state.menu = null; refreshClasses(); }, state.mode === m));
+    } else if (state.menu === 'flows') {
+      pop.append(el('h2', '', 'New workflows'));
+      for (const s of review.sequences || []) pop.append(opt(s.title, () => startSeq(s)));
+    } else if (state.menu === 'findings') {
+      pop.append(el('h2', '', 'Findings'));
+      const order = { refactor: 0, watch: 1, direction: 2 };
+      for (const f of [...(review.findings || [])].sort((a, b) => order[a.kind] - order[b.kind])) pop.append(opt(f.title, () => reveal(f), null, el('span', 'k ' + f.kind)));
+    } else if (state.menu === 'view') {
+      pop.append(el('h2', '', 'Show'));
+      for (const [key, label] of [['unchanged', 'Unchanged parts'], ['tests', 'Tests'], ['types', 'Type-only imports (dotted)']]) {
+        const l = el('label', 'opt'); const i = document.createElement('input'); i.type = 'checkbox'; i.checked = prefs[key]; i.id = 'pref-' + key;
+        i.onchange = () => { prefs[key] = i.checked; savePrefs(); apply(state.stack); };
+        l.append(i, label); pop.append(l);
+      }
+      const a = el('a', '', 'Compare ' + facts.base.sha + '…' + facts.head.sha + ' on GitHub'); a.href = 'https://github.com/' + facts.repo + '/compare/' + facts.base.sha + '...' + facts.head.sha; a.target = '_blank'; a.rel = 'noopener';
+      const p = el('div', 'opt'); p.append(a); pop.append(p);
+    }
+    stage.append(pop);
+  }
+  function refreshClasses() {
+    cy.nodes().forEach((n) => { const id = n.id(); const node = N[id]; if (node.kind === 'tier') return; n.classes(nodeClasses(id)); if (n.isParent()) n.data('title', nodeLabel(node)); else n.data('label', nodeLabel(node) + '\n' + meta(node)); });
+    cy.edges().remove(); cy.add(edgesFor());
+    renderChrome(); paintStep(); scheduleBadges();
+  }
+
+  // Findings: open the levels that hold them and light the nodes.
+  function reveal(f) {
+    state.menu = null;
+    const first = (f.nodes || []).find((id) => N[id]);
+    if (!first) { renderChrome(); return; }
+    const p = pathTo(first).slice(1);
+    const stack = hasKids(first) && f.nodes.length === 1 ? p : p.slice(0, -1);
+    state.lit = f.nodes;
+    apply(stack, { focus: stack[stack.length - 1] || null }).then(() => { const target = frontierOf(first); if (target) select(target); });
+  }
+
+  // ---------- Workflow player ----------
+  // Stepped like a debugger. At the current level, consecutive steps inside one closed box are a
+  // single step: Next skips over them, Step in opens the box so they show. A box that is already
+  // open shows its steps without asking.
+  let dash = 0, dashFrame = 0;
+  function macros() {
+    const out = [];
+    state.seq.events.forEach((st, i) => {
+      const a = frontierOf(st.from), b = frontierOf(st.to), internal = a === b, last = out[out.length - 1];
+      if (internal && last && last.internal && last.a === a) { last.end = i; last.count++; return; }
+      out.push({ start: i, end: i, a, b, internal, count: 1 });
+    });
+    return out;
+  }
+  let opened = new Set(); // boxes the player has opened during this walk-through
+  function startSeq(s) { state.menu = null; state.seq = s; state.step = 0; state.auto = []; opened = new Set(); state.lit = []; hideCard(); state.selected = null; cy.nodes().unselect(); paintStep(true); }
+  const curMacro = () => macros().find((m) => state.step >= m.start && state.step <= m.end);
+  // The closed box a step can open: the one it runs inside, or, for a step between two boxes,
+  // the box it goes to (else the one it comes from). One part used deeper is enough.
+  function stepInTarget(m) {
+    const cands = m.internal ? [m.a] : [m.b, m.a];
+    return cands.find((id) => id && hasKids(id) && !cy.getElementById(id).isParent()) || null;
+  }
+  function stepIn() {
+    const cur = curMacro(); const target = cur && stepInTarget(cur);
+    if (!target) return;
+    state.step = cur.start;
+    state.auto.push(target); opened.add(target);
+    expand(target);
+  }
+  // A box you stepped into stays entered while a call waiting to return is running inside it,
+  // or the current step touches it. When the walk-through comes back to an entered box that
+  // had to close (only one box per level opens at a time), it reopens by itself. A box the
+  // player opened closes once it is no longer entered; boxes the person opened stay open.
+  function syncBoxes() {
+    const cur = curMacro(); if (!cur) return null;
+    const evs = state.seq.events.slice(cur.start, cur.end + 1);
+    const inside = (id, box) => pathTo(id).includes(box);
+    state.auto = state.auto.filter((box) => evs.some((e) => [...e.frames, e.from, e.to].some((f) => inside(f, box))));
+    const deepest = (id) => state.auto.filter((b) => inside(id, b)).sort((x, y) => pathTo(y).length - pathTo(x).length)[0];
+    const want = deepest(evs[0].to) || deepest(evs[0].from);
+    let stack = state.stack.slice();
+    const cut = stack.findIndex((id) => opened.has(id) && !state.auto.includes(id));
+    if (cut >= 0) stack = stack.slice(0, cut);
+    if (want && !stack.includes(want)) { stack = pathTo(want).slice(1); opened.add(want); }
+    if (stack.length === state.stack.length && stack.every((id, i) => id === state.stack[i])) return null;
+    return apply(stack, { focus: want && !state.stack.includes(want) ? want : null });
+  }
+  function stepTo(i) {
+    const ms = macros(); if (i < 0 || i >= ms.length) return;
+    state.step = ms[i].start;
+    const moving = syncBoxes();
+    if (moving) moving.then(() => paintStep(true)); else paintStep(true);
+  }
+  function stopSeq() {
+    const mine = state.stack.filter((id) => opened.has(id));
+    state.seq = null; state.auto = []; opened = new Set();
+    if (mine.length) apply(state.stack.slice(0, state.stack.indexOf(mine[0])));
+    paintStep(); renderChrome();
+  }
+  function paintStep(follow) {
+    overlay.classList.toggle('playing', !!state.seq);
+    cy.remove('#step');
+    cy.elements().removeClass('dim trail lit ahead');
+    if (!state.seq) {
+      if (state.lit.length) { const ids = new Set(state.lit.map(frontierOf).filter(Boolean)); cy.nodes().forEach((n) => { if (ids.has(n.id())) n.addClass('lit'); }); }
+      cancelAnimationFrame(dashFrame); dashFrame = 0;
+      return;
+    }
+    const ms = macros(); const at = Math.max(0, ms.findIndex((m) => state.step >= m.start && state.step <= m.end)); const cur = ms[at];
+    const { a, b } = cur;
+    cy.elements().addClass('dim');
+    cy.nodes('.tier').removeClass('dim');
+    for (let i = 0; i < at; i++) for (const id of [ms[i].a, ms[i].b]) if (id) cy.getElementById(id).removeClass('dim').addClass('trail');
+    // First step: light every box the walk-through will pass through, as a map of the journey ahead.
+    if (at === 0) for (const m of ms) for (const id of [m.a, m.b]) if (id && id !== a && id !== b) { const n = cy.getElementById(id); n.removeClass('dim').addClass('ahead'); n.ancestors().removeClass('dim'); }
+    for (const id of [a, b]) if (id) { const n = cy.getElementById(id); n.removeClass('dim trail').addClass('lit'); n.ancestors().removeClass('dim'); }
+    if (a && b && a !== b) {
+      const ev = state.seq.events[cur.start];
+      cy.add({ group: 'edges', data: { id: 'step', source: a, target: b, label: ev.label }, classes: 'step ' + ev.kind });
+      if (!reduce && !dashFrame) { const tick = () => { dash = (dash + 0.6) % 24; const st = cy.getElementById('step'); if (st.nonempty() && st.hasClass('return')) st.style('line-dash-offset', -dash); dashFrame = requestAnimationFrame(tick); }; dashFrame = requestAnimationFrame(tick); }
+    }
+    if (follow && a && b) {
+      const W = cy.width(), H = cy.height() - 80, m = 30;
+      const pa = cy.getElementById(a).renderedPosition(), pb = cy.getElementById(b).renderedPosition();
+      const out = (p) => p.x < m || p.y < m || p.x > W - m || p.y > H - m;
+      if (out(pa) || out(pb)) { const mx = (pa.x + pb.x) / 2, my = (pa.y + pb.y) / 2; const pan = cy.pan(); cy.animate({ pan: { x: pan.x + W / 2 - mx, y: pan.y + H / 2 - my } }, { duration: DUR }); }
+    }
+    renderChrome();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (state.menu) closeMenus(); else if (state.selected) { state.selected = null; cy.nodes().unselect(); hideCard(); } else if (state.seq) stopSeq(); else if (state.stack.length) apply(state.stack.slice(0, -1)); }
+    if (state.seq && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const ms = macros(); const at = ms.findIndex((m) => state.step >= m.start && state.step <= m.end); stepTo(at + (e.key === 'ArrowRight' ? 1 : -1)); }
+    if (state.seq && e.key === 'ArrowDown') { e.preventDefault(); stepIn(); }
+  });
+  let orient = portrait();
+  window.addEventListener('resize', () => { cy.resize(); if (portrait() !== orient) { orient = portrait(); apply(state.stack, { fit: true }); } else scheduleBadges(); });
+
+  apply([], { fit: true });
+})();
+</script>

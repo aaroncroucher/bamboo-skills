@@ -1,0 +1,12 @@
+{
+  "name": "bamboo-skills",
+  "owner": { "name": "bamboo" },
+  "metadata": { "description": "An architecture-first workflow for Claude Code agents." },
+  "plugins": [
+    {
+      "name": "bamboo",
+      "source": "./plugins/bamboo",
+      "description": "Architecture-first workflow: planning, architecture, spec, pr, review-build, architecture-review, adr and improve-agent-process skills, and a hook that guards PR merges."
+    }
+  ]
+}

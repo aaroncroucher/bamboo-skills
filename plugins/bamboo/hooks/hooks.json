@@ -1,0 +1,25 @@
+{
+  "description": "Blocks an agent's PR merge until checks pass, review threads are resolved, and a code PR has been reviewed; blocks merging from the shell.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__github__merge_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/guard-merge.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/guard-merge-bash.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

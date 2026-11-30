@@ -1,0 +1,4 @@
+{
+  "name": "bamboo",
+  "description": "Architecture-first workflow: planning, architecture, spec, pr, review-build, architecture-review, adr and improve-agent-process skills, and a hook that guards PR merges."
+}

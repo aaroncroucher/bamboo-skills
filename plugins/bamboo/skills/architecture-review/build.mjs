@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+// Checks a review and stamps the viewer into its folder:
+//
+//   node build.mjs <dir>     # <dir> holds facts.json and review.json
+//
+// Writes <dir>/index.html. Publish it as an Artifact with facts.json and review.json beside
+// it. Exits 1, naming each problem, if review.json refers to anything facts.json lacks.
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const dir = process.argv[2];
+if (!dir) { console.error('usage: node build.mjs <dir with facts.json and review.json>'); process.exit(2); }
+const here = path.dirname(fileURLToPath(import.meta.url));
+const facts = JSON.parse(readFileSync(path.join(dir, 'facts.json'), 'utf8'));
+const review = JSON.parse(readFileSync(path.join(dir, 'review.json'), 'utf8'));
+
+const ids = new Set([...Object.keys(facts.nodes), ...(review.externals || []).map((x) => x.id)]);
+const problems = [];
+const need = (id, where) => { if (!ids.has(id)) problems.push(`${where}: unknown node "${id}"`); };
+
+if (!review.title) problems.push('title: missing');
+for (const id of Object.keys(review.notes || {})) need(id, 'notes');
+for (const id of Object.keys(review.about || {})) need(id, 'about');
+for (const r of review.runtime || []) { need(r.from, 'runtime'); need(r.to, 'runtime'); }
+for (const [scope, tiers] of Object.entries(review.tiers || {})) {
+  need(scope, 'tiers');
+  for (const t of tiers) { if (!t.label) problems.push(`tiers.${scope}: a tier has no label`); for (const id of t.nodes || []) need(id, `tiers.${scope}`); }
+}
+for (const s of review.sequences || []) {
+  if (!s.title) problems.push(`sequences.${s.id}: no title`);
+  if (!(s.calls || []).length) problems.push(`sequences.${s.id}: no calls`);
+  const walk = (c, depth) => {
+    need(c.from, `sequences.${s.id}`); need(c.to, `sequences.${s.id}`);
+    if (!c.label) problems.push(`sequences.${s.id}: a call from "${c.from}" has no label`);
+    // Every call below the first one returns something, so the stack can unwind on screen.
+    if (depth > 0 && !c.returns) problems.push(`sequences.${s.id}: "${c.label}" has no returns`);
+    for (const x of c.calls || []) walk(x, depth + 1);
+  };
+  for (const c of s.calls || []) walk(c, 0);
+}
+for (const f of review.findings || []) {
+  if (!f.id || !f.title) problems.push(`findings.${f.id ?? '?'}: needs an id and a title`);
+  if (!(f.nodes || []).length) problems.push(`findings.${f.id}: names no nodes`);
+  if (!['refactor', 'watch', 'direction'].includes(f.kind)) problems.push(`findings.${f.id}: kind must be refactor, watch or direction`);
+  for (const id of f.nodes || []) need(id, `findings.${f.id}`);
+}
+if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+
+const viewer = readFileSync(path.join(here, 'viewer.html'), 'utf8');
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+writeFileSync(path.join(dir, 'index.html'), viewer.replace('{{TITLE}}', () => esc(`${review.title} architecture`)));
+console.log(`wrote ${path.join(dir, 'index.html')}`);
