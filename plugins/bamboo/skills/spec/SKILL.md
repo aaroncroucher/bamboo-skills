@@ -138,7 +138,15 @@ Before presenting, verify:
 
 Save the plan to `<plans>/YYYY-MM-DD-<feature-name>.md` before presenting.
 
-### 8. Present and gate
+### 8. Independent review
+
+Run the independent review in
+[`../architecture/independent-review.md`](../architecture/independent-review.md): a
+fresh subagent checks the saved plan against every accepted ADR and against the code.
+Fix or raise each finding as that file says, and show the review on the artifact. Do
+not ask for approval before it has run.
+
+### 9. Present and gate
 
 Publish the plan as a review artifact following
 [`../architecture/review-artifact.md`](../architecture/review-artifact.md) (the human
@@ -155,6 +163,8 @@ The skill is working if:
 - You are asked one question at a time before any research begins
 - A plan file appears in the plans folder after approval
 - A review artifact link is given to the user before approval is requested
+- Every plan gets an independent review, which checks every accepted ADR and the code,
+  before approval is requested, and the artifact shows its findings
 - Every task has a red/green TDD structure
 - Architecture-changing plans include explicit `ARCHITECTURE.md` and ADR tasks, and ADR
   tasks go through the `adr` skill
