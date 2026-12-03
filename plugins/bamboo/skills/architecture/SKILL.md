@@ -54,7 +54,7 @@ Classify:
 
 - **No architecture change** — fits inside existing modules, interfaces, and
   dependencies. Say so in one line, list the modules touched and the user stories that
-  cover it, and ask for approval. Skip to step 6 (no doc saved).
+  cover it, and ask for approval. Skip to step 7 (no doc saved, so no review).
 - **Architecture change** — new module, new/changed public interface, new dependency
   edge, data-model or storage change, new pattern, or a cross-cutting concern.
   Continue.
@@ -108,7 +108,14 @@ Before presenting, check:
   as a decision.
 - Nothing in the doc a reviewer could remove without losing a decision or contract.
 
-### 6. Approve and hand off
+### 6. Independent review
+
+After the self-review, run the independent review in
+[independent-review.md](independent-review.md): a fresh subagent checks the doc against
+every accepted ADR and against the code. Fix or raise each finding as that file says,
+and show the review on the artifact. Do not ask for approval before it has run.
+
+### 7. Approve and hand off
 
 Publish the review artifact per [review-artifact.md](review-artifact.md) and give the
 user the link — the human reviews on mobile, so the artifact is the review surface, not
@@ -127,6 +134,8 @@ The skill is working if:
 - Each approved change produces one short file in the architecture docs folder
 - A mobile-friendly review artifact is published, linked in the doc, and reviewed
   before approval
+- Every doc gets an independent review, which checks every accepted ADR, before
+  approval is asked for, and the artifact shows its findings and how each was resolved
 - Acceptance criteria are Given/When/Then over public interfaces
 - Patterns are only proposed at three or more occurrences
 - `spec` plans cite the architecture doc and don't reopen its decisions
