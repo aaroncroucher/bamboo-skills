@@ -18,6 +18,11 @@ trail of why it was made, and merges it the same way every time.
 A project's `CLAUDE.md` pointing at this skill is the standing request to open PRs:
 don't wait to be asked.
 
+The GitHub steps use the GitHub MCP server's tools (`mcp__github__*`). If they
+aren't in this session, stop and tell the human the GitHub connector isn't set up,
+linking <https://github.com/aaroncroucher/bamboo-skills/blob/main/setup.md>. Don't
+open or merge the PR another way.
+
 ## Procedure
 
 ### 1. Check the branch

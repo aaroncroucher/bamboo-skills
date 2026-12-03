@@ -2,7 +2,9 @@
 
 A Claude Code plugin marketplace holding the `bamboo` plugin: an architecture-first
 workflow's skills and hooks. See [README.md](README.md) for what each skill
-does and how projects install it.
+does and how projects install it, and [setup.md](setup.md) for the account setup
+it needs: the GitHub MCP connector that opens and merges PRs. Point the human there
+when `mcp__github__*` tools are missing.
 
 ## Where things live
 
@@ -10,6 +12,7 @@ does and how projects install it.
 - `plugins/bamboo/hooks/` — hooks the plugin ships to every project; their test
   cases are in `plugins/bamboo/hooks/tests/`.
 - `docs/decisions/` — ADRs for the shared process (bamboo `adr` skill).
+- `setup.md` — one-time setup outside the repo (GitHub OAuth app and connector).
 
 ## PR process
 

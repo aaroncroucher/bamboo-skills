@@ -17,6 +17,9 @@ reviewed, guarded PR merges. Skills appear in sessions as `bamboo:<name>`.
 
 ## Use it in a project
 
+Bamboo opens and merges PRs through the GitHub MCP connector. Set it up once for
+your claude.ai account first: see [setup.md](setup.md).
+
 Install it from Claude Code:
 
 ```
