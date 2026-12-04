@@ -12,9 +12,13 @@ quote), both modes fail closed.
 
 - merge looks for `gh ... pr merge`, or gh/curl/wget with a merge or auto-merge
   endpoint argument, at any position in a command, so no wrapper can hide it.
-- decisions is an allowlist: when a command mentions a decisions folder, every
-  simple command must be a known read-only program with no output redirect to
-  a file; anything else asks.
+- decisions is an allowlist: when a pipeline names a decisions folder, every
+  simple command in it must be a known read-only program with no output
+  redirect to a file; anything else asks. A pipeline that only reads may sit
+  beside writes elsewhere in the command, since it can't pass them the path.
+  Where a path could travel between commands (cd, a variable, a substitution,
+  compound syntax), every simple command in the whole command must be
+  read-only.
 
 The plugin uses this file directly; projects keep a copy as a backstop for a
 stale plugin. Cases are in tests/test_shell_guard.py.
@@ -148,9 +152,9 @@ def split_operators(word):
     return parts
 
 
-def parse(text):
-    """Simple commands (lists of words), the heredoc bodies, and the lifted raw
-    text (quotes intact, for reading substitutions)."""
+def tokens(text):
+    """The words and operators of a command, the heredoc bodies, and the lifted
+    raw text (quotes intact, for reading substitutions)."""
     text, bodies = lift(text.replace("\\\n", " "))
     raw = text
     # Mask substitutions (checked separately from raw) so shlex never sees
@@ -166,15 +170,22 @@ def parse(text):
         words = list(lex)
     except ValueError as e:
         raise Unparsable(str(e))
+    parts = [p for w in words for p in (split_operators(w) if w and set(w) <= set("();<>|&") else [w])]
+    return parts, bodies, raw
+
+
+def parse(text):
+    """Simple commands (lists of words), the heredoc bodies, and the lifted raw
+    text (quotes intact, for reading substitutions)."""
+    parts, bodies, raw = tokens(text)
     cmds, cmd = [], []
-    for w in words:
-        for part in (split_operators(w) if w and set(w) <= set("();<>|&") else [w]):
-            if part in SEPARATORS:
-                if cmd:
-                    cmds.append(cmd)
-                cmd = []
-            else:
-                cmd.append(part)
+    for part in parts:
+        if part in SEPARATORS:
+            if cmd:
+                cmds.append(cmd)
+            cmd = []
+        else:
+            cmd.append(part)
     if cmd:
         cmds.append(cmd)
     return cmds, bodies, raw
@@ -417,6 +428,79 @@ def may_write(text, depth=0):
     return depth < 4 and any(may_write(t, depth + 1) for t in body_code(bodies, False))
 
 
+MENTION = re.compile(r"\bdecisions\b")
+# Ends one pipeline: what runs after it gets nothing from it but its exit status.
+LIST_SEPARATORS = {";", "&", "&&", "||", ";;"}
+# Shell syntax that carries words between commands: loops, branches, groups,
+# functions, subshells and process substitution.
+COMPOUND = {"(", ")", "{", "}", "while", "until", "for", "select", "if", "case", "function", "do", "then"}
+HEREDOC = re.compile(r"__HEREDOC_(\d+)__")
+
+
+def pipelines(parts):
+    # Simple commands grouped into pipelines; None when compound syntax is used.
+    groups, group, cmd = [], [], []
+    for part in parts:
+        if part in COMPOUND or (not cmd and part in KEYWORDS - {"!", "time", "$"}):
+            return None
+        if part in SEPARATORS:
+            if cmd:
+                group.append(cmd)
+            cmd = []
+            if part in LIST_SEPARATORS and group:
+                groups.append(group)
+                group = []
+        else:
+            cmd.append(part)
+    if cmd:
+        group.append(cmd)
+    if group:
+        groups.append(group)
+    return groups
+
+
+def names_decisions(cmd, bodies):
+    # A command's words, and any heredoc it reads, mention a decisions folder.
+    texts = list(cmd) + [bodies[int(m.group(1))][0] for w in cmd for m in HEREDOC.finditer(w)
+                         if int(m.group(1)) < len(bodies)]
+    return any(MENTION.search(t) for t in texts)
+
+
+def command_may_write(cmd):
+    if redirects_to_file(cmd) or not read_only(cmd):
+        return True
+    return any(may_write(t, 1) for t in inner_commands(cmd))
+
+
+def decisions_ask(text):
+    """Whether a shell command may write to a decisions folder, so the human is asked.
+
+    Only a pipeline that names a decisions folder and has a command that may
+    write can write there: a reader elsewhere in the same command (`cat` of an
+    ADR, then a commit of code) can't hand the path to a later writer. Where
+    the path could travel by other means (cd, a variable, a substitution, a
+    loop or group), the whole command is judged as one, as before."""
+    if not MENTION.search(text):
+        return False
+    try:
+        parts, bodies, raw = tokens(text)
+    except Unparsable:
+        return True  # fail closed: ask
+    groups = pipelines(parts)
+    cmds = [cmd for group in groups or [] for cmd in group]
+    passes_path_on = groups is None or any(
+        MENTION.search(t) for t in substitutions([raw] + [b for b, quoted in bodies if not quoted])) or any(
+        names_decisions(cmd, bodies) and (
+            name(cmd[0]) in {"cd", "pushd", "export", "declare", "typeset", "local", "readonly", "read", "alias"}
+            or (name(cmd[0]) == "printf" and any(w.startswith("-v") for w in cmd[1:]))
+            or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\+?=.*", cmd[0]))
+        for cmd in cmds if cmd)
+    if passes_path_on:
+        return may_write(text)
+    return any(any(names_decisions(cmd, bodies) for cmd in group) and any(command_may_write(cmd) for cmd in group)
+               for group in groups)
+
+
 ASK = {"hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "ask",
@@ -434,5 +518,5 @@ if __name__ == "__main__":
               "merge guard checks them (see the bamboo:pr skill). If this command does not "
               "merge, its quoting could not be parsed: fix the quotes.", file=sys.stderr)
         sys.exit(2)
-    if mode == "decisions" and re.search(r"\bdecisions\b", cmd) and may_write(cmd):
+    if mode == "decisions" and decisions_ask(cmd):
         print(json.dumps(ASK))
