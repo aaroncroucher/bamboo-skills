@@ -3,9 +3,9 @@
 The cases come from code reviews of the guards. Merge-command text is built from
 pieces so this file's own shell commands never look like a merge.
 """
-import os, re, sys
+import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from shell_guard import is_merge, may_write
+from shell_guard import decisions_ask, is_merge
 
 M = "mer" + "ge"
 P = "gh pr " + M
@@ -74,13 +74,21 @@ DECISIONS_ASK = [
     "gh api repos/o/r/contents/docs/decisions/x.md -f message=x -f content=eA==",
     "gh api -XPUT repos/o/r/contents/docs/decisions/x.md", "GIT_EXTERNAL_DIFF='rm -rf decisions' git diff",
     "git -c diff.external='rm -rf decisions' diff", "git diff --output=decisions/x.md",
-    "cat <<EOF\n$(rm decisions/x.md)\nEOF", "gh pr checkout 5 && ls decisions", "gh repo clone o/r decisions",
+    "cat <<EOF\n$(rm decisions/x.md)\nEOF", "gh repo clone o/r decisions",
     "gh release download -D decisions",
     "echo a\\ #; rm docs/decisions/x.md", "git config -f docs/decisions/x.md a.b c",
     "git fetch --upload-pack='rm -rf docs/decisions' origin", "git grep -O'sed -i x' foo -- docs/decisions",
     "sort -uo docs/decisions/x.md docs/decisions/x.md", "sort --outp=docs/decisions/x.md a",
     "tree -fo docs/decisions/x.md", "cd docs/decisions && echo x > 0001", "file -C -m docs/decisions/x",
     "less -o docs/decisions/log docs/decisions/x.md",
+    # A decisions path reaches a write without the writing command naming it
+    'ls decisions | while read f; do sed -i s/a/b/ "$f"; done', "D=docs/decisions; sed -i s/a/b/ $D/x.md",
+    "export D=docs/decisions && rm $D/x.md", "pushd docs/decisions && sed -i s/a/b/ x.md",
+    "python3 - <<'EOF'\nopen('docs/decisions/x.md', 'w')\nEOF", "cat <<EOF | bash\nrm docs/decisions/x.md\nEOF",
+    "ls docs/decisions | xargs -I{} cp a.md {}", "sed -i s/a/b/ $(ls docs/decisions/*.md)",
+    'f() { rm "$1"; }; f docs/decisions/x.md', "cat docs/decisions/x.md | tee docs/b.md",
+    "D=$(ls docs/decisions | head -1); rm $D", "read D < docs/decisions/list; rm $D",
+    "printf -v D %s docs/decisions; rm $D/x.md", "ls docs/decisions > list; xargs rm < list",
 ]
 DECISIONS_ALLOW = [
     "cat docs/decisions/x.md", "grep -rn decisions README.md 2>/dev/null", "ls docs/decisions 2>&1",
@@ -94,19 +102,24 @@ DECISIONS_ALLOW = [
     "gh pr view 5 --json files | jq . # decisions", "gh api repos/o/r/contents/docs/decisions",
     "gh api -X GET repos/o/r/contents/docs/decisions",
     "ls docs/decisions/$(date +%Y)", "cat $(ls docs/decisions)", "ls docs/decisions >&2", "ls docs/decisions 2>&-",
-    "git fetch origin && git log -- docs/decisions", 'gh pr create --body "$(echo "decisions it\'s")"', 'gh pr create --title t --body "$(cat <<\'EOF\'\nedits decisions\nEOF\n)"',
+    "git fetch origin && git log -- docs/decisions",
+    # Only reads name a decisions folder; the writes go elsewhere, so they can't touch it
+    "sed -i s/a/b/ test/x.ts\ncat > src/0012.sql <<'EOF'\n-- the envelope ADR\nEOF\ngrep -rln envelope ../decisions/ | head",
+    "head -1 docs/decisions/a.md; git config user.name; git add -A src && git commit -q -m x",
+    "cat docs/decisions/a.md; python3 - <<'EOF'\nprint(open('/tmp/t.jsonl').read()[:10])\nEOF",
+    "T=$'\\n\\nfooter' && git add docs/decisions && git commit -q -m \"ADR: x$T\"",
+    "grep -l envelope docs/decisions/*.md; npm test", "ls docs/decisions && npx prettier --write src",
+    # Rewrites the whole tree, but asks no more than it would without the ls
+    "gh pr checkout 5 && ls decisions",
+    'gh pr create --body "$(echo "decisions it\'s")"', 'gh pr create --title t --body "$(cat <<\'EOF\'\nedits decisions\nEOF\n)"',
 ]
-
-
-def decisions_asks(cmd):
-    return bool(re.search(r"\bdecisions\b", cmd)) and may_write(cmd)
 
 
 fail = 0
 for cases, check, want, label in [
     (MERGE_BLOCK, is_merge, True, "merge should block"), (MERGE_ALLOW, is_merge, False, "merge should allow"),
-    (DECISIONS_ASK, decisions_asks, True, "decisions should ask"),
-    (DECISIONS_ALLOW, decisions_asks, False, "decisions should allow"),
+    (DECISIONS_ASK, decisions_ask, True, "decisions should ask"),
+    (DECISIONS_ALLOW, decisions_ask, False, "decisions should allow"),
 ]:
     for c in cases:
         if check(c) != want:
