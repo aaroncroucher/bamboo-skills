@@ -69,6 +69,7 @@ jobs:
             fi
           fi
           echo "names=$names" >> "$GITHUB_OUTPUT"
+          echo "previous=${previous:-}" >> "$GITHUB_OUTPUT"
           echo "Walkthroughs to record: ${names:-none}"
 
       # Provide the sign-in: put the values the chosen sign-in module reads into the environment,
@@ -116,19 +117,27 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-      - name: Comment on the merged PR
+      # Each PR that added or changed a recorded walkthrough gets the comment, so merges deployed
+      # together each hear about their own videos.
+      - name: Comment on the merged PRs
         if: always() && steps.choose.outputs.names != '' && github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PREVIOUS: ${{ steps.choose.outputs.previous }}
           NAMES: ${{ steps.choose.outputs.names }}
           OUTCOME: ${{ steps.record.outcome }}
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          pr="$(gh api "repos/${{ github.repository }}/commits/$HEAD_SHA/pulls" --jq '.[0].number // empty')"
-          [ -n "$pr" ] || { echo "No PR for $HEAD_SHA: nothing to comment on."; exit 0; }
-          if [ "$OUTCOME" = success ]; then verdict="Every walkthrough finished."; else verdict="**A walkthrough failed**: its video stops at the failing step, and the run log names it."; fi
+          if [ -n "$PREVIOUS" ] && git cat-file -e "$PREVIOUS^{commit}" 2>/dev/null; then
+            commits="$(git log --format=%H "$PREVIOUS..$HEAD_SHA" -- "$WALK_DIR/*.walk.ts")"
+          else
+            commits="$HEAD_SHA"
+          fi
+          prs="$(for sha in $commits; do gh api "repos/${{ github.repository }}/commits/$sha/pulls" --jq '.[].number'; done | sort -un)"
+          [ -n "$prs" ] || { echo "No merged PR for these walkthroughs: nothing to comment on."; exit 0; }
+          if [ "$OUTCOME" = success ]; then verdict="Every walkthrough finished."; else verdict="**A walkthrough failed or did not run**: a video stops at its failing step, and the run log says why."; fi
           videos="$(cd "$WALK_DIR/videos" 2>/dev/null && ls -- *.mp4 | sed 's/^/- /' || true)"
           {
             echo "### Walkthrough videos of the deployed build"
@@ -139,5 +148,7 @@ jobs:
             echo
             echo "[Download the videos](${ARTIFACT_URL:-$RUN_URL}) (mp4, kept 30 days) · [Run]($RUN_URL)"
           } > comment.md
-          gh api "repos/${{ github.repository }}/issues/$pr/comments" -F body=@comment.md >/dev/null
-          echo "Commented on #$pr"
+          for pr in $prs; do
+            gh api "repos/${{ github.repository }}/issues/$pr/comments" -F body=@comment.md >/dev/null
+            echo "Commented on #$pr"
+          done

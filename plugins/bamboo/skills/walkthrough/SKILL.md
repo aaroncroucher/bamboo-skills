@@ -30,7 +30,7 @@ how videos are recorded and delivered, without changing any script.
 - **Fixed:** `core/walkthrough.ts`, the interfaces and the one fixture every script
   uses. A script gets a signed-in `page` and `walk` (`caption`, `mask`, `pause`) and
   never signs in or starts the app itself. Projects copy `core/` unchanged; change
-  it here, in `templates/core/`, and copy it again.
+  it here, in `templates/core/`, run `templates/selftest/`, and copy both again.
 - **Swappable**, chosen in the project's `walkthrough.setup.ts` and its CI:
   - **Sign-in**, a module in `sign-in/` implementing `SignIn`: how the browser gets
     signed in.
@@ -64,7 +64,11 @@ Skip if the walkthroughs folder already has `walkthrough.setup.ts`.
    data into the app.
 2. Copy into the walkthroughs folder: `templates/core/`, the chosen modules from
    `templates/sign-in/` and `templates/target/` (keep their folders), and
-   `templates/{fixture.ts,walkthrough.setup.ts,playwright.config.ts,tsconfig.json,to-mp4.sh,.gitignore}`.
+   `templates/{fixture.ts,walkthrough.setup.ts,playwright.config.ts,tsconfig.json,to-mp4.sh,.gitignore}`,
+   and `templates/selftest/`: the core's own browser tests. Run them in the project's
+   CI on every pull request (`npx playwright install --with-deps chromium`, then
+   `npx playwright test -c <folder>/selftest/playwright.config.ts`): masks are what
+   keep secrets out of videos.
    Set the imports in `walkthrough.setup.ts` to the chosen modules. Fix
    `tsconfig.json`'s `extends` to the project's own, and exclude the folder from the
    project's main tsconfig if that has no DOM types: the overlay runs in the page.

@@ -54,9 +54,11 @@ export function requiredEnv(name: string): string {
 
 // Runs in the page before its own scripts, on every navigation: a caption bar, a visible cursor
 // (recordings do not show the real one) with a ripple on click, and the blur rules for masks. The
-// caption and masks live in sessionStorage so they survive navigation.
+// caption and masks live in sessionStorage so they survive navigation. An init script can run
+// before the parser has made <html>, so it is built the moment the root exists: masks must be in
+// place before the page's first paint, or a secret reaches the video.
 function overlay(keys: { readonly caption: string; readonly masks: string }): void {
-  const build = () => {
+  const build = (root: Element) => {
     const style = document.createElement('style');
     style.id = 'walkthrough-style';
     style.textContent = [
@@ -75,7 +77,7 @@ function overlay(keys: { readonly caption: string; readonly masks: string }): vo
     caption.id = 'walkthrough-caption';
     const cursor = document.createElement('div');
     cursor.id = 'walkthrough-cursor';
-    document.documentElement.append(style, masks, caption, cursor);
+    root.append(style, masks, caption, cursor);
     const render = () => {
       caption.textContent = sessionStorage.getItem(keys.caption) ?? '';
       const selectors: unknown = JSON.parse(sessionStorage.getItem(keys.masks) ?? '[]');
@@ -95,7 +97,19 @@ function overlay(keys: { readonly caption: string; readonly masks: string }): vo
       cursor.classList.remove('down');
     }, true);
   };
-  build();
+  // DOM typings say the root is never null; at this point it can be.
+  const rootOf = (): Element | null => document.documentElement;
+  const rootNow = rootOf();
+  if (rootNow !== null) {
+    build(rootNow);
+    return;
+  }
+  new MutationObserver((_, observer) => {
+    const root = rootOf();
+    if (root === null) return;
+    observer.disconnect();
+    build(root);
+  }).observe(document, { childList: true });
 }
 
 /** The test every walkthrough script uses, signed in by `signIn`. */

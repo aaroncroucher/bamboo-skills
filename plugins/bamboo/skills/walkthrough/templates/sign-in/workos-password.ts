@@ -5,6 +5,7 @@
 // password, and sets the cookie the app's callback would have set. The user's account must already
 // exist in the app (sign in as it once by hand), because apps usually create it in the callback.
 // Every value is read from the environment when signing in, never at import.
+import type { BrowserContext } from '@playwright/test';
 import { WorkOS } from '@workos-inc/node';
 import { z } from 'zod';
 import { requiredEnv, type SignIn } from '../core/walkthrough';
@@ -46,18 +47,17 @@ export function workosPassword(options: WorkosPasswordOptions): SignIn {
         throw new Error('walkthrough: WorkOS refused the password sign-in', { cause: error });
       }
       const { sealedSession } = Authenticated.parse(response);
-      const url = new URL(baseURL);
-      await context.addCookies([
-        {
-          name: options.cookieName,
-          value: sealedSession,
-          domain: url.hostname,
-          path: '/',
-          httpOnly: true,
-          secure: url.protocol === 'https:',
-          sameSite: 'Lax',
-        },
-      ]);
+      await setSessionCookie(context, baseURL, options.cookieName, sealedSession);
     },
   };
+}
+
+/**
+ * Sets the session cookie as the app's own callback would: host-only (no Domain attribute), path /,
+ * HttpOnly, Lax. A Domain cookie would sit beside the host-only one the app sets on refresh, the
+ * browser would send both, and the app would read the stale one.
+ */
+export async function setSessionCookie(context: BrowserContext, baseURL: string, name: string, value: string): Promise<void> {
+  const { origin, protocol } = new URL(baseURL);
+  await context.addCookies([{ name, value, url: origin, httpOnly: true, secure: protocol === 'https:', sameSite: 'Lax' }]);
 }
