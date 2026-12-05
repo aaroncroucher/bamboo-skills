@@ -13,6 +13,7 @@ reviewed, guarded PR merges. Skills appear in sessions as `bamboo:<name>`.
 | `bamboo:architecture-review` | After a build, show how its architecture changed on an interactive before/after map, and record the refactors the human picks |
 | `bamboo:pr` | Open the PR after pushing (its own template filled, subscribed), then squash-merge it once checks and review are done |
 | `bamboo:adr` | Write or supersede an ADR, with the human approving its text first |
+| `bamboo:walkthrough` | Script each phase's key workflows, recorded as videos of the running app for the human to watch; sign-in, target and trigger are swappable modules |
 | `bamboo:improve-agent-process` | Choose and scaffold the right steering mechanism |
 
 ## Use it in a project
@@ -55,6 +56,7 @@ Then tell the skills where things live by adding this to the project's `CLAUDE.m
 - Architecture docs: `docs/architecture/`
 - Plans: `docs/plans/`
 - Agent steering docs: (none)
+- Walkthroughs: `e2e/walkthroughs/`
 ```
 
 To have agents open and merge PRs without being asked, also add:
