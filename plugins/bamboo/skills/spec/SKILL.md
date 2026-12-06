@@ -117,12 +117,16 @@ Steps:
   - [ ] All preceding tasks ticked
   - [ ] Each "Done when" criterion confirmed
   - [ ] Run /verify
+  - [ ] Write the walkthrough with the `walkthrough` skill: [the key workflows]
   - [ ] Push, wait for green CI, then run the `review-build` skill
-Done when: /verify passes, all criteria confirmed, and the review has run
+Done when: /verify passes, all criteria confirmed, the walkthrough is in the PR,
+and the review has run
 ```
 
-In a phased plan, end each phase with the same push, green CI, and
-`review-build` step.
+In a phased plan, end each phase with the same walkthrough, push, green CI, and
+`review-build` steps. Name each phase's key workflows in its walkthrough step. Leave
+the walkthrough step out of a phase that changes nothing users see or do, and say
+why in its place ("No walkthrough: migrations only").
 
 ### 6. Self-review
 
