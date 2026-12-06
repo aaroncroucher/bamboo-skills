@@ -1,0 +1,154 @@
+name: walkthrough
+
+# Trigger `ci-post-deploy` of the bamboo `walkthrough` skill. Records the walkthroughs a deploy
+# added or changed on the deployed app and comments the videos' link on the merged PR. Run it by
+# hand to record any walkthroughs again without a deploy.
+# Replace every <...>: the deploy workflow's name and file, the app's folder, the walkthroughs
+# folder relative to it, the app URL, and the "Provide the sign-in" step for the chosen sign-in.
+on:
+  workflow_run:
+    workflows: [<deploy workflow name>]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      walkthroughs:
+        description: Walkthrough files or names to record, space-separated (e.g. "phase-3 baseline"); empty records them all
+        required: false
+        default: ""
+
+concurrency:
+  group: walkthrough
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write # only if the sign-in step uses OIDC to reach a secret store
+  pull-requests: write
+
+env:
+  # The URL the target reads (target `deployed`); sign-in cookies are set for this host.
+  APP_URL: <https://app.example.com>
+  WALK_DIR: <walkthroughs folder, relative to the app folder>
+
+jobs:
+  record:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: <the deploy's GitHub environment, if its secrets live there>
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: <app folder>
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      # Every walkthrough file changed since the last deploy that succeeded before this one, so
+      # merges whose deploys were queued together are all recorded.
+      - name: Choose the walkthroughs
+        id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          ASKED: ${{ inputs.walkthroughs }}
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            names="${ASKED:-}"
+            [ -n "$names" ] || names="$(cd "$WALK_DIR" && ls -- *.walk.ts | tr '\n' ' ')"
+          else
+            previous="$(gh api "repos/${{ github.repository }}/actions/workflows/<deploy workflow file>/runs?branch=main&status=success&per_page=10" \
+              --jq "[.workflow_runs[] | select(.head_sha != \"$HEAD_SHA\")][0].head_sha // empty")"
+            if [ -n "$previous" ] && git cat-file -e "$previous^{commit}" 2>/dev/null; then
+              names="$(git diff --name-only --diff-filter=AM "$previous" "$HEAD_SHA" -- "$WALK_DIR/*.walk.ts" | xargs -r -n1 basename | tr '\n' ' ')"
+            else
+              names="$(git diff-tree --no-commit-id --name-only --diff-filter=AM -r "$HEAD_SHA" -- "$WALK_DIR/*.walk.ts" | xargs -r -n1 basename | tr '\n' ' ')"
+            fi
+          fi
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+          echo "previous=${previous:-}" >> "$GITHUB_OUTPUT"
+          echo "Walkthroughs to record: ${names:-none}"
+
+      # Provide the sign-in: put the values the chosen sign-in module reads into the environment,
+      # masked, from wherever the project keeps them (a secret store reached with a short-lived
+      # identity, or the GitHub environment's secrets). See the sign-in option's page for its values.
+      - name: Provide the sign-in
+        if: steps.choose.outputs.names != ''
+        run: |
+          echo "<write each value with: echo \"::add-mask::\$VALUE\"; echo \"NAME=\$VALUE\" >> \"\$GITHUB_ENV\">"
+
+      - uses: actions/setup-node@v4
+        if: steps.choose.outputs.names != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: <app folder>/package-lock.json
+      - name: Install (ignore-scripts via .npmrc), Chromium and ffmpeg
+        if: steps.choose.outputs.names != ''
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Record
+        id: record
+        if: steps.choose.outputs.names != ''
+        env:
+          NAMES: ${{ steps.choose.outputs.names }}
+        run: |
+          # shellcheck disable=SC2086 # NAMES is a space-separated list of file filters
+          npx playwright test -c "$WALK_DIR/playwright.config.ts" $NAMES
+
+      # A failed walkthrough is still recorded up to the step that failed, so it is delivered too.
+      - name: Convert to mp4
+        if: always() && steps.choose.outputs.names != ''
+        run: "$WALK_DIR/to-mp4.sh"
+
+      - name: Upload the videos
+        id: upload
+        if: always() && steps.choose.outputs.names != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: walkthrough-videos
+          path: <app folder>/<walkthroughs folder>/videos/
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Each PR that added or changed a recorded walkthrough gets the comment, so merges deployed
+      # together each hear about their own videos.
+      - name: Comment on the merged PRs
+        if: always() && steps.choose.outputs.names != '' && github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PREVIOUS: ${{ steps.choose.outputs.previous }}
+          NAMES: ${{ steps.choose.outputs.names }}
+          OUTCOME: ${{ steps.record.outcome }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$PREVIOUS" ] && git cat-file -e "$PREVIOUS^{commit}" 2>/dev/null; then
+            commits="$(git log --format=%H "$PREVIOUS..$HEAD_SHA" -- "$WALK_DIR/*.walk.ts")"
+          else
+            commits="$HEAD_SHA"
+          fi
+          prs="$(for sha in $commits; do gh api "repos/${{ github.repository }}/commits/$sha/pulls" --jq '.[].number'; done | sort -un)"
+          [ -n "$prs" ] || { echo "No merged PR for these walkthroughs: nothing to comment on."; exit 0; }
+          if [ "$OUTCOME" = success ]; then verdict="Every walkthrough finished."; else verdict="**A walkthrough failed or did not run**: a video stops at its failing step, and the run log says why."; fi
+          videos="$(cd "$WALK_DIR/videos" 2>/dev/null && ls -- *.mp4 | sed 's/^/- /' || true)"
+          {
+            echo "### Walkthrough videos of the deployed build"
+            echo
+            echo "$verdict Recorded on the deployed app after the deploy of \`${HEAD_SHA:0:7}\`, from: \`$NAMES\`"
+            echo
+            echo "${videos:-No videos were produced.}"
+            echo
+            echo "[Download the videos](${ARTIFACT_URL:-$RUN_URL}) (mp4, kept 30 days) · [Run]($RUN_URL)"
+          } > comment.md
+          for pr in $prs; do
+            gh api "repos/${{ github.repository }}/issues/$pr/comments" -F body=@comment.md >/dev/null
+            echo "Commented on #$pr"
+          done
