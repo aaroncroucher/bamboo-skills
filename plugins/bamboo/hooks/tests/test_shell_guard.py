@@ -96,6 +96,27 @@ DECISIONS_ASK = [
     "sed --expression='w docs/decisions/x.md' a", "sed -n '/a/,/b/w docs/decisions/x.md' a",
     "sed -n 1p docs/decisions/a.md > docs/decisions/b.md", "sed -n 1p a 2> docs/decisions/b.md",
     "sed 'r docs/decisions/a.md' docs/decisions/b.md", "sed 1 docs/decisions/x.md",
+    # GNU sed ends a label at whitespace or }, then runs what follows
+    "sed -n 'b l w docs/decisions/x.md' a", "sed -n ':l w docs/decisions/x.md' a",
+    "sed -n ':l\tw docs/decisions/x.md' a", "sed -n '/a/{t l}w docs/decisions/x.md' a",
+    # A script or argument from a variable or $'...': the guard can't see its text
+    "x='1w docs/decisions/y.md'; sed -n \"$x\" docs/decisions/a.md",
+    "for x in '1w docs/decisions/y.md'; do sed -n \"$x\" docs/decisions/a.md; done",
+    "sed -n $'p\\x3bw docs/decisions/a.md xp' docs/decisions/b.md", "sed -n $'1\\x77 x' docs/decisions/b.md",
+    "sed -n '$p' docs/decisions/x.md", "find docs/decisions $'-delete'", "x=-delete; find docs/decisions $x",
+    'for x in -i; do sed -n p "$x" docs/decisions/a.md; done', 'for f in *.md; do sed -n p $f docs/decisions/a.md; done',
+    'for f in $(ls docs/decisions); do sed -n p $f; done', 'for f in a.md; do f=-i; sed -n p $f docs/decisions/a.md; done',
+    'sed -n p $f docs/decisions/a.md; for f in a.md; do cat $f; done', 'for f in a; do read f; sed -n p $f docs/decisions/x; done',
+    'for f in a.md; do sed -n p ${f/a/-i} docs/decisions/a.md; done',
+    # An uppercase loop variable may be exported, as for an assignment
+    "for PATH in /tmp/bin; do cat docs/decisions/x.md; done",
+    # 1 is uniq's output operand here, not a descriptor
+    "uniq docs/decisions/a.md 1 > /dev/null",
+    # BSD's -l takes no number, so the word after it is the script; BSD's -I edits in place
+    "sed -l 'w docs/decisions/x.md' p", "sed -I '' s/a/b/ docs/decisions/x.md",
+    # GNU accepts unambiguous abbreviations of long options
+    "sed --in s/a/b/ docs/decisions/x.md", "sed -n --expr='w docs/decisions/x.md' a",
+    "sed -n 's/a/b/ w docs/decisions/x.md' a",
     # A loop or assignment that reaches a write
     'for f in docs/decisions/*.md; do sed -i s/a/b/ "$f"; done 2>/dev/null',
     'for f in docs/decisions/*.md; do s=$(rm "$f"); done', "x=$(rm docs/decisions/x.md)",
@@ -127,9 +148,11 @@ DECISIONS_ALLOW = [
     'gh pr create --body "$(echo "decisions it\'s")"',
     # sed that only prints, loops that only read, and lowercase assignments
     "sed -n 15,34p docs/decisions/x.md", "sed -n '/^## Decision/,/^## Alternatives/p' docs/decisions/x.md | head -15",
-    "sed -n '1,/<\\/style>/p' docs/decisions/x.md", "sed '/<style>/,$d' docs/decisions/x.md",
-    "sed -E 's/^- Status: //p;q' docs/decisions/x.md", "sed -n -e 1p -e '$p' docs/decisions/x.md",
+    "sed -n '1,/<\\/style>/p' docs/decisions/x.md", "sed '/<style>/,$ d' docs/decisions/x.md",
+    "sed -E 's/^- Status: //p;q' docs/decisions/x.md", "sed -n -e 1p -e '$!d' docs/decisions/x.md",
+    'for f in docs/decisions/a.md b.md; do sed -n 1p "$f"; git log -1 -- ${f}; done',
     "sed 's|a|b|g' docs/decisions/x.md", "sed -n '3{p;q}' docs/decisions/x.md",
+    "sed -n ': l;p' docs/decisions/x.md", "sed -n '/a/{b l};p;:l' docs/decisions/x.md",
     'for f in docs/decisions/*.md; do s=$(grep -m1 Status "$f"); echo "$f | $s"; done',
     'cd docs/decisions; for f in a.md b.md; do echo "== $f"; sed -n 9,20p $f; done 2>/dev/null',
     "for f in $(ls docs/decisions | grep watermark); do head -5 docs/decisions/$f; done",

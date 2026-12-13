@@ -100,6 +100,10 @@ def lift(text):
             if c == '"':
                 stack.pop()
             out.append(c); i += 1
+        elif c == "$" and i + 1 < n and text[i + 1] in "'\"" and ctx != '"':
+            # $'...' decodes escapes and $"..." translates: the words reaching a check
+            # aren't what runs. Mark them as an expansion ($_) so arg checks refuse them.
+            out.append("$_"); i += 1
         elif c in "'\"":
             stack.append(c); out.append(c); i += 1
         elif c == ")" and ctx == "$(":
@@ -381,6 +385,14 @@ INPUT_REDIRECTS = {"<", "<&", "<<", "<<<"}
 ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=.*", re.S)
 # sed commands that only print, move between lines or use the hold space.
 SED_PLAIN = set("pPdDqQnNgGhHxz=lF")
+# A $ the shell may have expanded: allowed only before what can't start a name or
+# special parameter, so '$p' (last line, print) asks as "$p" (a variable) would.
+SED_EXPANSION = re.compile(r"\$(?![!,;}\s]|$)")
+# An unexpanded parameter, or a $'...' marked by lift(): its value is unknown.
+EXPANSION = re.compile(r"\$[A-Za-z0-9_{@*\-\\]")
+# Programs whose read_only check depends on their arguments.
+ARG_CHECKED = {"find", "sort", "uniq", "tree", "rg", "ag", "git", "gh", "xargs", "sed"}
+# -l is left out: GNU's takes a number, BSD's takes none, so the next word's role is ambiguous.
 SED_SHORT_FLAGS = set("nErsuz")
 SED_LONG_FLAGS = {"--quiet", "--silent", "--regexp-extended", "--posix", "--separate", "--unbuffered",
                   "--null-data", "--zero-terminated", "--sandbox", "--debug"}
@@ -395,8 +407,8 @@ def without_redirects(words):
             skip = False
         elif w in REDIRECTS or w in INPUT_REDIRECTS:
             skip = True
-            if out and out[-1].isdigit():
-                out.pop()  # the descriptor number in 2>...
+            if out and out[-1].isdigit() and all(w in KEYWORDS for w in out[:-1]):
+                out.pop()  # the descriptor in `done 2>...`; elsewhere `1 > f` may be an operand
         else:
             out.append(w)
     return out
@@ -421,6 +433,8 @@ def sed_script_read_only(script):
     """Whether a sed script only prints. Its w and W commands, the s command's w and
     e flags, and e (run a command) can write; r, R, a, i and c are not needed for
     reading, so any command outside this small set asks."""
+    if SED_EXPANSION.search(script):
+        return False  # "$x" or $'...' reaches us unexpanded: its text is unknown
     i, n = 0, len(script)
     while i < n:
         c = script[i]
@@ -462,10 +476,15 @@ def sed_script_read_only(script):
         elif c in SED_PLAIN:
             i += 1
             while i < n and script[i].isdigit():
-                i += 1  # q5, l 70
+                i += 1  # q5, l70
         elif c in ":btT":
-            while i < n and script[i] not in ";\n":
-                i += 1  # a label
+            # GNU sed ends a label at whitespace, ; or } and runs what follows
+            # (`b l w file` writes); stopping no later than sed does never hides a command.
+            i += 1
+            while i < n and script[i] in " \t":
+                i += 1
+            while i < n and script[i] not in " \t\n;}":
+                i += 1
         elif c in "sy":
             if i + 1 >= n or script[i + 1] in "\\\n":
                 return False
@@ -484,11 +503,10 @@ def sed_script_read_only(script):
 
 
 def sed_read_only(args):
-    scripts, files, k = [], 0, 0
+    scripts, k = [], 0
     while k < len(args):
         a = args[k]
         if a == "--":
-            files += len(args) - k - 1
             break
         if a.startswith("--"):
             if a.startswith("--expression="):
@@ -509,16 +527,10 @@ def sed_read_only(args):
                         rest = args[k]
                     scripts.append(rest)
                     break
-                if f == "l":
-                    if not a[j + 1:]:
-                        k += 1
-                    break
                 if f not in SED_SHORT_FLAGS:
                     return False  # -i edits in place, -f reads a script we can't see
         elif not scripts:
             scripts.append(a)
-        else:
-            files += 1
         k += 1
     return bool(scripts) and all(sed_script_read_only(s) for s in scripts)
 
@@ -527,7 +539,9 @@ def read_only(cmd):
     cmd = without_redirects(cmd)
     if len(cmd) >= 2 and cmd[0] in {"for", "select"} and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", cmd[1]) and (
             len(cmd) == 2 or cmd[2] == "in"):
-        return True  # `for NAME in WORDS` only sets a variable; substitutions are checked on their own
+        # `for NAME in WORDS` only sets a variable; substitutions are checked on their own.
+        # An uppercase name may be an exported one (for PATH in ...), as for assignments.
+        return cmd[1].islower()
     words = [w for w in cmd if w not in KEYWORDS]
     if not words:
         return True
@@ -540,6 +554,8 @@ def read_only(cmd):
     if assignments[0]:
         return False  # an environment prefix can change what a program does (FOO=1 rm x)
     prog, args = name(words[0]), words[1:]
+    if prog in ARG_CHECKED and any(EXPANSION.search(a) for a in args):
+        return False  # "$x" or $'...' as an argument: what it holds is unknown
     if prog == "sed":
         return sed_read_only(args)
     flags = [a for a in args if a.startswith("-")]
@@ -574,11 +590,42 @@ def redirects_to_file(words):
     return False
 
 
+# A word a loop may hand its variable: no expansion or substitution, and no leading
+# - or glob character, so it can never become an option.
+LOOP_WORD = re.compile(r"[A-Za-z0-9_./][A-Za-z0-9_./*?:+=,%@~\[\]-]*")
+
+
+def known_loop_vars(cmds):
+    """Lowercase loop variables whose every value is a literal LOOP_WORD: nothing else
+    in the command sets them (assignment, read, printf -v, another loop), and
+    nothing uses them before their loop. Their uses can then be judged as plain words."""
+    known = set()
+    for k, cmd in enumerate(cmds):
+        if not (len(cmd) >= 3 and cmd[0] in {"for", "select"} and cmd[2] == "in" and cmd[1].islower()):
+            continue
+        var, values = cmd[1], [w for w in cmd[3:] if w not in KEYWORDS]
+        if not all(LOOP_WORD.fullmatch(w) and "__" not in w for w in values):
+            continue
+        use = re.compile(r"\$(?:%s\b|\{%s\})" % (var, var))
+        if any(use.search(w) for c in cmds[:k] for w in c):
+            continue  # used before the loop sets it
+        sets = [(j, i) for j, c in enumerate(cmds) for i, w in enumerate(c)
+                if w == var or w.startswith((var + "=", var + "+="))]
+        if sets == [(k, 1)]:
+            known.add(var)
+    return known
+
+
 def may_write(text, depth=0):
     try:
         cmds, bodies, raw = parse(text)
     except Unparsable:
         return True  # fail closed: ask
+    known = known_loop_vars(cmds)
+    if known:
+        names = "|".join(sorted(known))
+        use = re.compile(r"\$(?:(?:%s)\b|\{(?:%s)\})" % (names, names))
+        cmds = [[use.sub("__loop__", w) for w in cmd] for cmd in cmds]
     for cmd in cmds:
         if redirects_to_file(cmd) or not read_only(cmd):
             return True
