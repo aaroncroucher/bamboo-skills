@@ -8,11 +8,16 @@ when `mcp__github__*` tools are missing.
 
 ## No project-specific information
 
-Many projects share this repo, so nothing about any one project is written here. That covers files, tests, commit messages, PR titles and descriptions, and review comments. When work in a project leads to a change here, describe it in general terms:
+Many projects share this repo, so nothing about any one project is written
+here. That covers files, tests, commit messages, PR titles and descriptions,
+and review comments. When work in a project leads to a change here, describe
+it in general terms:
 
 - Name no project, product, person, team, customer or organisation.
-- Give no project paths, file names, branch names, PR or issue numbers, links, or session details.
-- Don't copy a project's code, docs, ADRs or commands. Use generic examples instead, such as `docs/decisions/x.md`, `a.md` or `the human`.
+- Give no project paths, file names, branch names, PR or issue numbers, links,
+  or session details.
+- Don't copy a project's code, docs, ADRs or commands. Use generic examples
+  instead, such as `docs/decisions/x.md`, `a.md` or `the human`.
 
 ## Where things live
 
