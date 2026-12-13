@@ -89,6 +89,19 @@ DECISIONS_ASK = [
     'f() { rm "$1"; }; f docs/decisions/x.md', "cat docs/decisions/x.md | tee docs/b.md",
     "D=$(ls docs/decisions | head -1); rm $D", "read D < docs/decisions/list; rm $D",
     "printf -v D %s docs/decisions; rm $D/x.md", "ls docs/decisions > list; xargs rm < list",
+    # sed that can write: in place, a script file, or a w, W or e command or flag
+    "sed -ni 1p docs/decisions/x.md", "sed -n -f s.sed docs/decisions/x.md", "sed --file=s.sed docs/decisions/x.md",
+    "sed -n '1W docs/decisions/x.md' a", "sed 's/a/b/w docs/decisions/x.md' a", "sed 's/a/rm x/e' docs/decisions/x.md",
+    "sed '1e rm docs/decisions/x.md' a", "sed -e p -e 'w docs/decisions/x.md' a",
+    "sed --expression='w docs/decisions/x.md' a", "sed -n '/a/,/b/w docs/decisions/x.md' a",
+    "sed -n 1p docs/decisions/a.md > docs/decisions/b.md", "sed -n 1p a 2> docs/decisions/b.md",
+    "sed 'r docs/decisions/a.md' docs/decisions/b.md", "sed 1 docs/decisions/x.md",
+    # A loop or assignment that reaches a write
+    'for f in docs/decisions/*.md; do sed -i s/a/b/ "$f"; done 2>/dev/null',
+    'for f in docs/decisions/*.md; do s=$(rm "$f"); done', "x=$(rm docs/decisions/x.md)",
+    'PATH=/tmp/bin:$PATH; for f in docs/decisions/*.md; do cat "$f"; done',
+    'for f in docs/decisions/*.md; do GIT_EXTERNAL_DIFF=x; git diff "$f"; done',
+    'for f in docs/decisions/*.md; do FOO=1 rm "$f"; done',
 ]
 DECISIONS_ALLOW = [
     "cat docs/decisions/x.md", "grep -rn decisions README.md 2>/dev/null", "ls docs/decisions 2>&1",
@@ -111,7 +124,17 @@ DECISIONS_ALLOW = [
     "grep -l envelope docs/decisions/*.md; npm test", "ls docs/decisions && npx prettier --write src",
     # Rewrites the whole tree, but asks no more than it would without the ls
     "gh pr checkout 5 && ls decisions",
-    'gh pr create --body "$(echo "decisions it\'s")"', 'gh pr create --title t --body "$(cat <<\'EOF\'\nedits decisions\nEOF\n)"',
+    'gh pr create --body "$(echo "decisions it\'s")"',
+    # sed that only prints, loops that only read, and lowercase assignments
+    "sed -n 15,34p docs/decisions/x.md", "sed -n '/^## Decision/,/^## Alternatives/p' docs/decisions/x.md | head -15",
+    "sed -n '1,/<\\/style>/p' docs/decisions/x.md", "sed '/<style>/,$d' docs/decisions/x.md",
+    "sed -E 's/^- Status: //p;q' docs/decisions/x.md", "sed -n -e 1p -e '$p' docs/decisions/x.md",
+    "sed 's|a|b|g' docs/decisions/x.md", "sed -n '3{p;q}' docs/decisions/x.md",
+    'for f in docs/decisions/*.md; do s=$(grep -m1 Status "$f"); echo "$f | $s"; done',
+    'cd docs/decisions; for f in a.md b.md; do echo "== $f"; sed -n 9,20p $f; done 2>/dev/null',
+    "for f in $(ls docs/decisions | grep watermark); do head -5 docs/decisions/$f; done",
+    "d=docs/decisions; ls $d",
+ 'gh pr create --title t --body "$(cat <<\'EOF\'\nedits decisions\nEOF\n)"',
 ]
 
 

@@ -19,6 +19,9 @@ quote), both modes fail closed.
   Where a path could travel between commands (cd, a variable, a substitution,
   compound syntax), every simple command in the whole command must be
   read-only.
+  Read-only also covers sed whose script only prints (no -i, -f, or w, W or e),
+  a `for NAME in WORDS` loop header, and a bare assignment to a lowercase name;
+  the substitutions in either are checked on their own.
 
 The plugin uses this file directly; projects keep a copy as a backstop for a
 stale plugin. Cases are in tests/test_shell_guard.py.
@@ -374,13 +377,171 @@ def git_read_only(args):
     return True
 
 
+INPUT_REDIRECTS = {"<", "<&", "<<", "<<<"}
+ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=.*", re.S)
+# sed commands that only print, move between lines or use the hold space.
+SED_PLAIN = set("pPdDqQnNgGhHxz=lF")
+SED_SHORT_FLAGS = set("nErsuz")
+SED_LONG_FLAGS = {"--quiet", "--silent", "--regexp-extended", "--posix", "--separate", "--unbuffered",
+                  "--null-data", "--zero-terminated", "--sandbox", "--debug"}
+
+
+def without_redirects(words):
+    # Redirections are checked by redirects_to_file; here they would be taken for
+    # the program or its arguments (`done 2>/dev/null` tokenises as done 2 > /dev/null).
+    out, skip = [], False
+    for w in words:
+        if skip:
+            skip = False
+        elif w in REDIRECTS or w in INPUT_REDIRECTS:
+            skip = True
+            if out and out[-1].isdigit():
+                out.pop()  # the descriptor number in 2>...
+        else:
+            out.append(w)
+    return out
+
+
+def sed_delimited(script, i, delim):
+    # Index just past the closing delimiter of a regex or replacement, or None.
+    while i < len(script):
+        c = script[i]
+        if c == "\\":
+            i += 2
+        elif c == delim:
+            return i + 1
+        elif c == "\n":
+            return None
+        else:
+            i += 1
+    return None
+
+
+def sed_script_read_only(script):
+    """Whether a sed script only prints. Its w and W commands, the s command's w and
+    e flags, and e (run a command) can write; r, R, a, i and c are not needed for
+    reading, so any command outside this small set asks."""
+    i, n = 0, len(script)
+    while i < n:
+        c = script[i]
+        if c in " \t\n;{}!":
+            i += 1
+            continue
+        if c == "#":
+            end = script.find("\n", i)
+            i = n if end < 0 else end + 1
+            continue
+        while i < n:  # an address, or two joined by a comma
+            c = script[i]
+            if c.isdigit() or c in "$~+":
+                i += 1
+                continue
+            if c in "/\\":
+                if c == "\\":
+                    if i + 1 >= n:
+                        return False
+                    i = sed_delimited(script, i + 2, script[i + 1])
+                else:
+                    i = sed_delimited(script, i + 1, "/")
+                if i is None:
+                    return False
+                while i < n and script[i] in "IM":
+                    i += 1
+                continue
+            if c == ",":
+                i += 1
+                continue
+            break
+        while i < n and script[i] in " \t!":
+            i += 1
+        if i >= n:
+            return False  # an address with no command
+        c = script[i]
+        if c == "{":
+            i += 1  # a block of commands for the address
+        elif c in SED_PLAIN:
+            i += 1
+            while i < n and script[i].isdigit():
+                i += 1  # q5, l 70
+        elif c in ":btT":
+            while i < n and script[i] not in ";\n":
+                i += 1  # a label
+        elif c in "sy":
+            if i + 1 >= n or script[i + 1] in "\\\n":
+                return False
+            delim = script[i + 1]
+            i = sed_delimited(script, i + 2, delim)
+            if i is not None:
+                i = sed_delimited(script, i, delim)
+            if i is None:
+                return False
+            if c == "s":
+                while i < n and script[i] in "gpiImM0123456789":
+                    i += 1  # flags; w and e are left for the loop, which refuses them
+        else:
+            return False
+    return True
+
+
+def sed_read_only(args):
+    scripts, files, k = [], 0, 0
+    while k < len(args):
+        a = args[k]
+        if a == "--":
+            files += len(args) - k - 1
+            break
+        if a.startswith("--"):
+            if a.startswith("--expression="):
+                scripts.append(a.split("=", 1)[1])
+            elif a == "--expression" and k + 1 < len(args):
+                k += 1
+                scripts.append(args[k])
+            elif a not in SED_LONG_FLAGS and not a.startswith("--line-length"):
+                return False  # --in-place, --file and anything unknown
+        elif a.startswith("-") and len(a) > 1:
+            for j, f in enumerate(a[1:], 1):
+                if f == "e":
+                    rest = a[j + 1:]
+                    if not rest:
+                        k += 1
+                        if k >= len(args):
+                            return False
+                        rest = args[k]
+                    scripts.append(rest)
+                    break
+                if f == "l":
+                    if not a[j + 1:]:
+                        k += 1
+                    break
+                if f not in SED_SHORT_FLAGS:
+                    return False  # -i edits in place, -f reads a script we can't see
+        elif not scripts:
+            scripts.append(a)
+        else:
+            files += 1
+        k += 1
+    return bool(scripts) and all(sed_script_read_only(s) for s in scripts)
+
+
 def read_only(cmd):
-    if any(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w) for w in cmd[:1]):
-        return False  # an environment prefix can change what a program does
+    cmd = without_redirects(cmd)
+    if len(cmd) >= 2 and cmd[0] in {"for", "select"} and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", cmd[1]) and (
+            len(cmd) == 2 or cmd[2] == "in"):
+        return True  # `for NAME in WORDS` only sets a variable; substitutions are checked on their own
     words = [w for w in cmd if w not in KEYWORDS]
     if not words:
         return True
+    assignments = [ASSIGNMENT.fullmatch(w) for w in words]
+    if all(assignments):
+        # A bare assignment runs nothing; its substitutions are checked on their own. An
+        # uppercase name may be an environment variable that steers later programs
+        # (PATH, GIT_EXTERNAL_DIFF, IFS), so only lowercase names count as reads.
+        return all(m.group(1).islower() for m in assignments)
+    if assignments[0]:
+        return False  # an environment prefix can change what a program does (FOO=1 rm x)
     prog, args = name(words[0]), words[1:]
+    if prog == "sed":
+        return sed_read_only(args)
     flags = [a for a in args if a.startswith("-")]
     if prog == "find":
         return not any(a.startswith(("-delete", "-exec", "-ok", "-fprint", "-fls")) for a in args)
