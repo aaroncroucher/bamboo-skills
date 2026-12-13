@@ -6,6 +6,14 @@ does and how projects install it, and [setup.md](setup.md) for the account setup
 it needs: the GitHub MCP connector that opens and merges PRs. Point the human there
 when `mcp__github__*` tools are missing.
 
+## No project-specific information
+
+Many projects share this repo, so nothing about any one project is written here. That covers files, tests, commit messages, PR titles and descriptions, and review comments. When work in a project leads to a change here, describe it in general terms:
+
+- Name no project, product, person, team, customer or organisation.
+- Give no project paths, file names, branch names, PR or issue numbers, links, or session details.
+- Don't copy a project's code, docs, ADRs or commands. Use generic examples instead, such as `docs/decisions/x.md`, `a.md` or `the human`.
+
 ## Where things live
 
 - `plugins/bamboo/skills/<name>/SKILL.md` — one folder per skill.
