@@ -104,7 +104,8 @@ what it names and try again once the next event arrives. Never work around it.
 
 After the merge, tell the human in one line, unsubscribe with
 `unsubscribe_pr_activity`, and stop. Merging doesn't release anything: release
-steps stay with the human.
+steps stay with the human. If the PR added or changed a walkthrough, first follow the
+`walkthrough` skill's Deliver step: the videos come to the human in chat.
 
 If this merge finished a plan that was built against an architecture doc (every phase
 in the plan is now done), add one more line offering an architecture review of the

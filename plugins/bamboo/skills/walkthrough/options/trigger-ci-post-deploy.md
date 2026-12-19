@@ -24,6 +24,27 @@ No AI runs in it. It uses the repository's Actions minutes (a few minutes a phas
 
 ## The agent's part
 
-Nothing after the merge: the comment reaches the human on the PR. If the PR
-subscription is still active when the comment arrives, tell the human in one line
-that the videos are on the PR.
+The human watches the videos in chat, so after merging a PR that adds or changes a
+walkthrough file, the session that merged it delivers them:
+
+1. Before stopping, schedule one check-in (`send_later`) for when the deploy and the
+   walkthrough run should both be done: about 15 minutes, or the deploy's usual time
+   plus five.
+2. When it fires, find the walkthrough run for the merge commit
+   (`gh api "repos/<owner>/<repo>/actions/runs?head_sha=<merge sha>"`). Still running,
+   or the deploy still going: check again in 10 minutes, at most three times. Deploy
+   failed: tell the human, and stop.
+3. Download the run's video artifact into a new, empty scratch folder and unzip it:
+   `gh api repos/<owner>/<repo>/actions/artifacts/<id>/zip > videos.zip`.
+   GitHub serves artifact downloads from a storage host whose name changes between
+   runs (`productionresultssa<N>.blob.core.windows.net`). If the session's network
+   refuses that host, propose one environment change that adds that exact host and
+   removes every such storage host added before (in Claude Code on the web,
+   `update_environment` with `add_allowed_hosts` and `remove_allowed_hosts`), then
+   retry the download once.
+4. Send each mp4 with the session's file-sending tool, displayed inline, with one
+   line saying what it shows and whether every step passed. A failed walkthrough's
+   video is sent too: it stops at the failing step (step 6 of the skill).
+
+If the videos can't be downloaded (the change is declined, or the artifact expired),
+give the human the run's link instead.

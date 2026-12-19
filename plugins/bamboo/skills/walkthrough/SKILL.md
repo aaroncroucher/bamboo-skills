@@ -124,9 +124,9 @@ key`).
 
 ### 5. Deliver
 
-Follow the trigger's option page. For `ci-post-deploy` there's nothing to do after
-the merge: the workflow comments on the PR. For `session`, record and send the
-videos once the deploy finishes.
+Follow the trigger's option page. For `ci-post-deploy`, the session that merged the
+PR downloads the run's videos and sends them in chat. For `session`, record and send
+the videos once the deploy finishes.
 
 ### 6. When a recording fails
 
