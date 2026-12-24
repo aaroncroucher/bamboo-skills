@@ -24,7 +24,8 @@ gives under its `Bamboo skills` heading. Without one, use the default shown.
 - Plans: default `docs/plans/`.
 
 The tools live beside this file: `extract.mjs`, `build.mjs`, `viewer.html`, and the file
-formats in [review-format.md](review-format.md). Work in your scratchpad; nothing but the
+formats in [review-format.md](review-format.md). The `architecture` skill uses the same tools
+to map a change before it is built. Work in your scratchpad; nothing but the
 review record is committed.
 
 ## Procedure

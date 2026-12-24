@@ -89,6 +89,48 @@ a file is its path under the root (`src/sources/service.ts`), a folder is `dir:`
   the real caller and callee (file ids, or externals) and the call made; every call below the
   first returns something (`returns`), so the walk-through shows the stack unwinding. Follow
   the success path, and trace every call and return value in the code.
-- **findings**: `refactor` (worth doing now), `watch` (fine today; name the trigger) or
+- **findings** (a build's review only): `refactor` (worth doing now), `watch` (fine today; name the trigger) or
   `direction` (a good direction to keep). Each names the nodes it is about. The page shows the
   title only; the detail goes in chat.
+
+## Map a proposal
+
+The `architecture` skill uses the same tools before a build, to show where a proposed change
+would live. A third file, `proposal.json`, stands in for the commits. `extract.mjs` adds it to
+the code at `base` in memory and writes nothing to the repository.
+
+```json
+{
+  "add": {
+    "src/exports/index.ts": { "about": "Builds an export of a project.", "imports": ["type:src/storage/index.ts"], "packages": ["archiver"] },
+    "src/api/routes/post-export.ts": { "about": "The route that starts an export.", "imports": ["src/exports/index.ts"] }
+  },
+  "change": {
+    "src/api/app.ts": { "imports": ["src/api/routes/post-export.ts"], "drops": ["src/api/legacy.ts"] }
+  },
+  "remove": ["src/api/legacy.ts"]
+}
+```
+
+- **add**: new files, each with an `about`: what it would do, in a sentence or two. A new
+  module's comes from its `index.ts`.
+- **change**: existing files likely to change. Give only the imports they gain, and lose
+  (`drops`); `{}` if neither.
+- Paths and imports are under the root, as in `facts.json`. Write `type:` before an import that
+  is only for types. `packages` are new runtime packages.
+- Include the tests, routes and migrations the change needs. Follow the names and layout the
+  code already uses.
+
+In `config.json`, set `"proposal": "proposal.json"` and `base` to the default branch's commit,
+leave out `head`, and use the labels `Today` and `Proposed`. In `review.json`:
+
+- Give **features** instead of findings: `{ "id", "title", "nodes" }`, one per row of the doc's
+  "Where each feature would live" table, in its order. `build.mjs` refuses a proposed file no
+  feature names (tests aside).
+- **sequences** are the change's main flows. Trace the calls that exist today in the code; the
+  proposed ones are your intent.
+- Write **notes** as what would change ("Would gain…"), not what did.
+
+Then run `extract.mjs` and `build.mjs`, look at the map once at phone width, and publish
+`index.html`, `facts.json` and `review.json` as one artifact. It opens on the part the change
+adds most to.

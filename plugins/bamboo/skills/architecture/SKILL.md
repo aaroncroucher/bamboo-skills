@@ -11,7 +11,7 @@ description: >-
 # Architecture
 
 The human approves the architecture of every coding task. Planning and execution are
-then delegated. This skill produces the approval artefact: a one-screen **architecture
+then delegated. This skill produces the approval artefact: a short **architecture
 change doc** that humans review and agents load as context.
 
 Run it before `spec`. `spec` reads the approved doc and plans within it.
@@ -54,7 +54,7 @@ Classify:
 
 - **No architecture change** — fits inside existing modules, interfaces, and
   dependencies. Say so in one line, list the modules touched and the user stories that
-  cover it, and ask for approval. Skip to step 7 (no doc saved, so no review).
+  cover it, and ask for approval. Skip to step 8 (no doc saved, so no map or review).
 - **Architecture change** — new module, new/changed public interface, new dependency
   edge, data-model or storage change, new pattern, or a cross-cutting concern.
   Continue.
@@ -83,12 +83,20 @@ significant decision has a chosen option.
 
 ### 4. Write the change doc
 
-Use [template.md](template.md). Keep it to one screen:
+Use [template.md](template.md). Keep it short:
 
 - **Decisions** are Y-statements — one sentence each, chosen option plus the main
   rejected one.
-- **Boundaries** show only modules added or changed, as a Mermaid diagram plus a
-  module table. The table is the contract; the diagram is for orientation.
+- **Boundaries** open with a Mermaid diagram of the whole system: every top-level part
+  and module, what is outside it and where it stores data, with the new parts and those
+  likely to change coloured. Leave out only plumbing, and name what you left out.
+- **Where each feature would live** has one row per piece of new functionality, naming the
+  files it would add and change. It is a best guess, so the human can see the shape of the
+  work and object early. It binds nobody: the plan may place things differently, and says
+  where it does.
+- **One thing to watch** is the place the change strains most. Omit it if there is none.
+- **Modules** lists only modules added or changed. This table is the contract; the diagram,
+  the feature table and the map are for orientation.
 - **Acceptance** lists user stories as Given/When/Then — these become the spec's
   acceptance tests.
 - **Patterns** lists patterns introduced or reused, or a shape's occurrence count if it
@@ -97,28 +105,41 @@ Use [template.md](template.md). Keep it to one screen:
 
 Save to `<architecture docs>/YYYY-MM-DD-<slug>.md` with `Status: Proposed`.
 
-### 5. Self-review
+### 5. Map the proposal
+
+Build the interactive map the `architecture-review` skill makes after a build, but of the
+proposal: today's code with the proposed files and imports added on top. The human can open
+each module, light up where a feature would live and step through how it would work. Follow
+"Map a proposal" in [review-format.md](../architecture-review/review-format.md). It writes
+nothing to the repository.
+
+The map checks the doc. If it shows a dependency the module table doesn't allow, or a
+proposed file no feature needs, fix whichever is wrong.
+
+### 6. Self-review
 
 Before presenting, check:
 
 - Every module in the table has Owns, Exposes, and May depend on filled in.
+- The diagram, the feature table, the module table and the map agree: the same new files,
+  modules and dependencies in each.
 - No acceptance criterion references internals (classes, tables, private functions).
 - No pattern proposed with fewer than three occurrences.
 - No contradiction with an accepted ADR — or, if one is intentional, it's called out
   as a decision.
 - Nothing in the doc a reviewer could remove without losing a decision or contract.
 
-### 6. Independent review
+### 7. Independent review
 
 After the self-review, run the independent review in
 [independent-review.md](independent-review.md): a fresh subagent checks the doc against
 every accepted ADR and against the code. Fix or raise each finding as that file says,
 and show the review on the artifact. Do not ask for approval before it has run.
 
-### 7. Approve and hand off
+### 8. Approve and hand off
 
-Publish the review artifact per [review-artifact.md](review-artifact.md) and give the
-user the link — the human reviews on mobile, so the artifact is the review surface, not
+Publish the map and the review artifact per [review-artifact.md](review-artifact.md) and give
+the user the link — the human reviews on mobile, so the artifact is the review surface, not
 the markdown. (For "no architecture change", the one-line summary in chat is enough.)
 On explicit approval, set
 `Status: Approved`, then hand off to the `spec` skill with the doc path. `spec` must
@@ -132,6 +153,8 @@ The skill is working if:
 
 - Architecture options with trade-offs are presented before any plan exists
 - Each approved change produces one short file in the architecture docs folder
+- Every doc has a diagram of the whole system, a table of where each feature would live, and
+  a linked interactive map, and all three agree
 - A mobile-friendly review artifact is published, linked in the doc, and reviewed
   before approval
 - Every doc gets an independent review, which checks every accepted ADR, before

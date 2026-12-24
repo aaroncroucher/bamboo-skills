@@ -7,7 +7,7 @@ reviewed, guarded PR merges. Skills appear in sessions as `bamboo:<name>`.
 | Skill | Use |
 | --- | --- |
 | `bamboo:planning` | Start a planning session from a handover doc and ADRs (or build both from scratch), end it with the files to carry forward, or pack the repo's ADRs for one |
-| `bamboo:architecture` | Approve the architecture of a coding task before planning |
+| `bamboo:architecture` | Approve the architecture of a coding task before planning, with an interactive map of where each new feature would live |
 | `bamboo:spec` | Plan an implementation against the approved architecture |
 | `bamboo:review-build` | Run one independent code review when a build is finished and CI is green |
 | `bamboo:architecture-review` | After a build, show how its architecture changed on an interactive before/after map, and record the refactors the human picks |

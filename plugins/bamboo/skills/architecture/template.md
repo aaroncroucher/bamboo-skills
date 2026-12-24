@@ -11,11 +11,32 @@
 
 ## Boundaries
 
+A best guess at where the work lands, not a commitment: the build may place things
+differently where the code argues for it, and the plan will say so. The
+[interactive map]([artifact link]) opens each part down to its files.
+
 ```mermaid
-flowchart LR
-  new[new-module]:::changed --> existing[existing-module]
-  classDef changed stroke-width:3px
+flowchart TB
+  user([users]) --> web[web]:::changed --> api[api]
+  api --> new[new-module]:::new --> existing[existing-module]:::changed
+  api --> other[other-module]
+  existing --> db[(database)]
+  classDef new fill:#dff2e6,stroke:#1b7f45,color:#111,stroke-width:3px,stroke-dasharray:6
+  classDef changed fill:#fbedd3,stroke:#a35f00,color:#111,stroke-width:2px
 ```
+
+Green and dashed: new. Amber: likely to change. Grey: not touched.
+
+### Where each feature would live
+
+| Feature | New | Changes |
+| --- | --- | --- |
+| [what a person can now do] | `path/new-file` | `path/existing-file` (what changes, if not obvious) |
+
+**One thing to watch:** [a module growing out of proportion or a boundary under strain,
+in numbers, and what would trigger acting on it]
+
+### Modules
 
 | Module | Owns | Exposes | May depend on |
 | --- | --- | --- | --- |
