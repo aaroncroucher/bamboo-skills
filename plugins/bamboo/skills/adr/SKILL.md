@@ -22,7 +22,8 @@ hook asks the human before merging a PR that changes a decisions folder.
 **Project paths.** Where this skill names a folder, use the path the project's
 `CLAUDE.md` gives under its `Bamboo skills` heading. Without one, use the default shown.
 
-- Decisions: one or more folders (default `docs/decisions/`).
+- Decisions: one or more folders (default `docs/decisions/`). Each must be named `decisions`:
+  the merge hook finds them by that name.
 - Build notes: a section of the planning handover (default: its `Build notes` section).
 
 Format rules: [format.md](format.md), in every project. Projects keep no copy of

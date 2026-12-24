@@ -12,7 +12,7 @@ pr = json.loads(os.environ["FAKE_PR"])
 path = next(a for a in sys.argv[1:] if a.startswith("repos/"))
 if "/files" in path:
     for f in pr["files"]:
-        print(json.dumps(f))  # one JSON string per line, as the hook's --jq prints them
+        print(json.dumps(f if isinstance(f, list) else [f, None]))  # [name, previous name], as the hook's --jq prints them
 elif "/ccr/review_threads" in path:
     print(json.dumps(pr["threads"]))
 elif "/check-runs" in path:
@@ -21,12 +21,12 @@ elif path.endswith("/status"):
     print(json.dumps({"total_count": 0, "state": "pending"}))
 else:
     print(json.dumps({"state": "open", "draft": False, "head": {"sha": "a" * 40},
-                      "labels": [{"name": n} for n in pr["labels"]]}))
+                      "changed_files": pr["total"], "labels": [{"name": n} for n in pr["labels"]]}))
 '''
 
 
-def run(files, labels=(), check="success", threads=()):
-    pr = {"files": files, "labels": list(labels), "check": check, "threads": list(threads)}
+def run(files, labels=(), check="success", threads=(), total=None):
+    pr = {"files": files, "total": len(files) if total is None else total, "labels": list(labels), "check": check, "threads": list(threads)}
     call = {"tool_input": {"owner": "o", "repo": "r", "pullNumber": 5, "expectedHeadSha": SHA}}
     with tempfile.TemporaryDirectory() as d:
         gh = os.path.join(d, "gh")
@@ -53,8 +53,11 @@ CASES = [  # what, arguments, expected outcome, text the reason must hold
     ("a decisions folder at the root", dict(files=["decisions/x.md"]), "ask", ["decisions/x.md"]),
     ("two decisions folders", dict(files=["a/decisions/x.md", "b/decisions/y.md"]), "ask",
      ["a/decisions/x.md", "b/decisions/y.md"]),
-    # A rename lists the old name too, so moving a record out of the folder asks
-    ("a record moved out", dict(files=["old/x.md", "docs/decisions/x.md"]), "ask", ["docs/decisions/x.md"]),
+    ("a record moved out", dict(files=[["old/x.md", "docs/decisions/x.md"]]), "ask", ["docs/decisions/x.md"]),
+    # GitHub lists 3000 files at most, so a longer PR can hide a record. A rename's two
+    # names count as one file, or they would hide the shortfall
+    ("a list cut short", dict(files=["a.md"], total=2), "block", ["1 of 2"]),
+    ("a list cut short, with a rename", dict(files=[["b.md", "a.md"]], total=2), "block", ["1 of 2"]),
     ("a name GitHub must quote", dict(files=['docs/decisions/a "b".md']), "ask", ['a "b".md']),
     ("a lookalike folder", dict(files=["docs/decisions_old/x.md"]), "pass", []),
     ("a lookalike file", dict(files=["docs/decisions.md"]), "pass", []),

@@ -117,7 +117,12 @@ if not runs and not status.get("total_count", 0):
         reasons.append("no checks have reported on the head commit yet (expected from "
                        + ", ".join(waiting) + ").")
 
-files = api(f"{base}/pulls/{number}/files?per_page=100", paginate=True, jq=".[] | .filename, (.previous_filename // empty) | tojson")
+entries = api(f"{base}/pulls/{number}/files?per_page=100", paginate=True, jq=".[] | [.filename, .previous_filename] | tojson")
+if len(entries) < pr["changed_files"]:
+    # GitHub lists 3000 files at most
+    reasons.append(f"GitHub listed only {len(entries)} of {pr['changed_files']} changed files, so the "
+                   "rest can't be checked: split the PR, or ask the human to merge it.")
+files = [name for entry in entries for name in entry if name]
 changes_code = any(not f.endswith(".md") for f in files)
 labels = {l["name"] for l in pr.get("labels", [])}
 if changes_code and REVIEWED_LABEL not in labels:

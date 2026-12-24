@@ -10,7 +10,8 @@ through. If the command can't be parsed (an unbalanced quote), a plain text
 check decides.
 
 It looks for `gh ... pr merge`, or gh/curl/wget with a merge or auto-merge
-endpoint argument, at any position in a command, so no wrapper can hide it.
+endpoint argument, at any position in a command, so common wrappers don't hide
+it. It is best effort: a disguised command can still get past it.
 
 The `decisions` mode is retired and does nothing: the merge guard checks decision
 records instead. It stays because project hooks written for it ask about every
