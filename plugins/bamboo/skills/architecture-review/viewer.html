@@ -107,6 +107,7 @@ button { font: inherit; color: inherit; }
 a.chip { text-decoration: none; font-family: var(--font-mono); }
 .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; min-height: 38px; padding: 0 14px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; text-decoration: none; color: var(--fg); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+[hidden] { display: none !important; }
 .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); padding: 24px; text-align: center; }
 @media (min-width: 900px) { .card { left: 16px; right: auto; width: 400px; bottom: 16px; max-height: calc(100% - 32px); } .pop { left: auto; right: 16px; transform: none; bottom: 72px; } }
 </style>
@@ -133,6 +134,25 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     if (typeof cytoscape !== 'function' || typeof dagre !== 'object') throw new Error('the diagram library did not load');
   } catch (e) { msg.textContent = 'The review did not load: ' + (e.message || e); return; }
   try { await document.fonts.ready; } catch (_) {}
+
+  // ---------- Words ----------
+  // The same map shows a finished build or, before one, an architecture doc's proposal.
+  const WORDS = facts.proposal ? {
+    status: { added: 'Proposed', removed: 'Would go', changed: 'Would change', unchanged: 'Unchanged' },
+    mode: { diff: 'Proposal', before: 'Today', after: 'If built' }, modes: 'Show the proposal, today or if built',
+    what: 'What would change', untouched: 'Not touched by this proposal', flows: 'How it would work', lights: 'Where each feature would live',
+    file: { added: 'A new file.', removed: 'Would be removed.', changed: 'Likely to change for this.' }, tests: 'Only tests would change.',
+  } : {
+    status: { added: 'Added', removed: 'Removed', changed: 'Changed', unchanged: 'Unchanged' },
+    mode: { diff: 'Changes', before: 'Before', after: 'After' }, modes: 'Show changes, before or after',
+    what: 'What changed', untouched: 'Not changed in this build', flows: 'New workflows', lights: 'Findings',
+    file: { added: 'New file.', removed: 'Removed.' }, tests: 'Only tests changed.',
+  };
+  if (facts.proposal) {
+    const legend = document.querySelector('.legend');
+    legend.setAttribute('aria-label', 'Legend: proposed, would go, would change');
+    for (const s of ['added', 'removed', 'changed']) legend.querySelector('.' + s[0]).title = WORDS.status[s];
+  }
 
   // ---------- Model ----------
   const N = facts.nodes;
@@ -183,6 +203,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     if (n.kind === 'external') return 'outside';
     if (n.kind === 'file') {
       const l = n.lines;
+      if (facts.proposal) return n.status === 'added' ? 'new' : state.mode === 'diff' && n.status !== 'unchanged' ? WORDS.status[n.status].toLowerCase() : l.before + ' lines';
       if (state.mode === 'before') return l.before + ' lines';
       if (state.mode === 'after') return l.after + ' lines';
       return n.status === 'added' ? l.after + ' lines' : n.status === 'removed' ? l.before + ' lines' : n.status === 'changed' ? '+' + l.add + ' −' + l.del : l.after + ' lines';
@@ -557,18 +578,17 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   function hideCard() { if (card) { card.remove(); card = null; } }
   function select(id) { closeMenus(false); state.selected = id; cy.nodes().unselect(); cy.getElementById(id).select(); showCard(id); }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  const word = { added: 'Added', removed: 'Removed', changed: 'Changed', unchanged: 'Unchanged' };
   function kindWord(n) { return n.kind === 'external' ? 'Outside' : n.kind === 'container' ? 'Part' : n.kind === 'file' ? (n.test ? 'Test file' : 'File') : (N[n.parent].kind === 'container' || n.parent === 'system') ? 'Module' : 'Folder'; }
   function showCard(id) {
     hideCard();
     const n = N[id];
     card = el('section', 'card'); card.setAttribute('aria-label', 'About ' + n.label);
     const top = el('div', 'top');
-    top.append(el('span', 'chip ' + n.status, sym(n.status) + word[n.status]), el('span', 'chip', kindWord(n)));
+    top.append(el('span', 'chip ' + n.status, sym(n.status) + WORDS.status[n.status]), el('span', 'chip', kindWord(n)));
     const sp = el('span'); sp.style.flex = '1'; top.append(sp);
     if (cy.getElementById(id).isParent()) { const b = el('button', 'btn', 'Collapse'); b.onclick = () => collapse(id); top.append(b); }
     else if (hasKids(id)) { const b = el('button', 'btn primary', 'Open ›'); b.onclick = () => expand(id); top.append(b); }
-    else if (n.kind === 'file') { const a = el('a', 'btn', 'Code'); a.href = 'https://github.com/' + facts.repo + '/blob/' + (n.status === 'removed' ? facts.base.sha : facts.head.sha) + '/' + facts.root + '/' + n.path; a.target = '_blank'; a.rel = 'noopener'; top.append(a); }
+    else if (n.kind === 'file' && !(facts.proposal && n.status === 'added')) { const a = el('a', 'btn', 'Code'); a.href = 'https://github.com/' + facts.repo + '/blob/' + (n.status === 'removed' ? facts.base.sha : facts.head.sha) + '/' + facts.root + '/' + n.path; a.target = '_blank'; a.rel = 'noopener'; top.append(a); }
     const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Close'); x.onclick = () => { state.selected = null; cy.nodes().unselect(); hideCard(); };
     top.append(x); card.append(top, el('h3', '', n.label));
     if (n.path) card.append(el('p', 'path', facts.root + '/' + n.path));
@@ -583,13 +603,14 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       if (cut.length < about.length) { const more = el('button', 'more', 'More'); more.onclick = () => { pa.textContent = about; more.remove(); }; pa.append(' ', more); }
     }
     const note = notes[id];
-    card.append(el('p', 'lbl', n.status === 'unchanged' && !note ? 'Not changed in this build' : 'What changed'));
+    card.append(el('p', 'lbl', n.status === 'unchanged' && !note ? WORDS.untouched : WORDS.what));
     if (note) { card.append(el('p', '', note.what)); if (note.why) card.append(el('p', 'why', note.why)); }
     else if (n.status !== 'unchanged') card.append(el('p', 'why', autoNote(n)));
     if (n.kind !== 'external') {
       const f = el('div', 'facts');
       const add = (k, v) => { const s = el('span'); s.append(k + ' '); const b = el('b', '', v); s.append(b); f.append(s); };
-      if (n.kind === 'file') add('Lines', n.lines.before + ' → ' + (n.status === 'removed' ? 0 : n.lines.after));
+      if (facts.proposal) { if (n.kind !== 'file') add('Files', n.stats.filesBefore + ' → ' + n.stats.filesAfter); const l = n.kind === 'file' ? n.lines.before : n.stats.linesBefore; if (l) add('Lines today', k(l)); }
+      else if (n.kind === 'file') add('Lines', n.lines.before + ' → ' + (n.status === 'removed' ? 0 : n.lines.after));
       else { add('Files', n.stats.filesBefore + ' → ' + n.stats.filesAfter); add('Lines', k(n.stats.linesBefore) + ' → ' + k(n.stats.linesAfter)); if (n.entry) add('Interface', n.entry.status === 'unchanged' ? 'unchanged' : n.entry.status); }
       for (const p of n.prs || []) if (typeof p === 'number') { const a = el('a', 'chip', '#' + p); a.href = 'https://github.com/' + facts.repo + '/pull/' + p; a.target = '_blank'; a.rel = 'noopener'; a.title = prTitle[String(p)] || ''; f.append(a); }
       card.append(f);
@@ -607,12 +628,12 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   }
   const k = (x) => x >= 1000 ? (x / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(x);
   function autoNote(n) {
-    if (n.kind === 'file') return n.status === 'added' ? 'New file.' : n.status === 'removed' ? 'Removed.' : n.status === 'changed' ? n.lines.add + ' lines added, ' + n.lines.del + ' removed.' : 'Not changed.';
+    if (n.kind === 'file') return WORDS.file[n.status] || (n.status === 'changed' ? n.lines.add + ' lines added, ' + n.lines.del + ' removed.' : 'Not changed.');
     if (n.kind === 'external') return 'Outside the codebase.';
     if (n.status === 'unchanged') return 'Not changed.';
     const s = n.stats, b = [];
     if (s.added) b.push(s.added + ' added'); if (s.changed) b.push(s.changed + ' changed'); if (s.removed) b.push(s.removed + ' removed');
-    return (b.length ? 'Source files: ' + b.join(', ') + '.' : 'Only tests changed.');
+    return (b.length ? (facts.proposal ? 'Source files that would be: ' : 'Source files: ') + b.join(', ') + '.' : WORDS.tests);
   }
   // Dependencies gained or lost at this node's own level.
   function depChanges(id) {
@@ -642,7 +663,6 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   };
   let dock = null, pop = null;
   function tb(html, label, onClick, cls) { const b = el('button', 'tb' + (cls ? ' ' + cls : '')); b.type = 'button'; b.innerHTML = html; b.setAttribute('aria-label', label); b.title = label; b.onclick = onClick; return b; }
-  const modeName = { diff: 'Changes', before: 'Before', after: 'After' };
   function renderChrome() {
     // Path bar
     const crumbs = $('crumbs'); crumbs.innerHTML = '';
@@ -670,10 +690,10 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       else d.append(el('span', 'count', at + 1 + '/' + ms.length));
       dock.append(d);
     } else {
-      const m = tb(modeName[state.mode], 'Show changes, before or after', () => toggleMenu('mode'), state.mode !== 'diff' ? 'on' : '');
+      const m = tb(WORDS.mode[state.mode], WORDS.modes, () => toggleMenu('mode'), state.mode !== 'diff' ? 'on' : '');
       m.setAttribute('aria-expanded', String(state.menu === 'mode'));
-      const f = tb(icon.flows, 'New workflows', () => toggleMenu('flows')); f.setAttribute('aria-expanded', String(state.menu === 'flows'));
-      const g = tb(icon.findings, 'Findings', () => toggleMenu('findings'), state.lit.length ? 'on' : ''); g.setAttribute('aria-expanded', String(state.menu === 'findings'));
+      const f = tb(icon.flows, WORDS.flows, () => toggleMenu('flows')); f.setAttribute('aria-expanded', String(state.menu === 'flows'));
+      const g = tb(icon.findings, WORDS.lights, () => toggleMenu('findings'), state.lit.length ? 'on' : ''); g.setAttribute('aria-expanded', String(state.menu === 'findings'));
       const v = tb(icon.view, 'Filters', () => toggleMenu('view')); v.setAttribute('aria-expanded', String(state.menu === 'view'));
       dock.append(m, f, g, v, tb(icon.fit, 'Fit to screen', () => { closeMenus(); viewportAll(); }));
     }
@@ -689,12 +709,13 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     if (!state.menu) return;
     pop = el('div', 'pop'); pop.setAttribute('role', 'menu');
     if (state.menu === 'mode') {
-      for (const m of ['diff', 'before', 'after']) pop.append(opt(modeName[m], () => { state.mode = m; state.menu = null; refreshClasses(); }, state.mode === m));
+      for (const m of ['diff', 'before', 'after']) pop.append(opt(WORDS.mode[m], () => { state.mode = m; state.menu = null; refreshClasses(); }, state.mode === m));
     } else if (state.menu === 'flows') {
-      pop.append(el('h2', '', 'New workflows'));
+      pop.append(el('h2', '', WORDS.flows));
       for (const s of review.sequences || []) pop.append(opt(s.title, () => startSeq(s)));
     } else if (state.menu === 'findings') {
-      pop.append(el('h2', '', 'Findings'));
+      pop.append(el('h2', '', WORDS.lights));
+      for (const f of review.features || []) pop.append(opt(f.title, () => reveal(f)));
       const order = { refactor: 0, watch: 1, direction: 2 };
       for (const f of [...(review.findings || [])].sort((a, b) => order[a.kind] - order[b.kind])) pop.append(opt(f.title, () => reveal(f), null, el('span', 'k ' + f.kind)));
     } else if (state.menu === 'view') {
@@ -704,8 +725,10 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
         i.onchange = () => { prefs[key] = i.checked; savePrefs(); apply(state.stack); };
         l.append(i, label); pop.append(l);
       }
+      if (!facts.proposal) {
       const a = el('a', '', 'Compare ' + facts.base.sha + '…' + facts.head.sha + ' on GitHub'); a.href = 'https://github.com/' + facts.repo + '/compare/' + facts.base.sha + '...' + facts.head.sha; a.target = '_blank'; a.rel = 'noopener';
       const p = el('div', 'opt'); p.append(a); pop.append(p);
+      }
     }
     stage.append(pop);
   }
@@ -825,6 +848,8 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   let orient = portrait();
   window.addEventListener('resize', () => { cy.resize(); if (portrait() !== orient) { orient = portrait(); apply(state.stack, { fit: true }); } else scheduleBadges(); });
 
-  apply([], { fit: true });
+  // A proposal opens on the part it adds most to, where the detail is.
+  const most = (facts.proposal ? N.system.children : []).filter((id) => N[id].stats && !testOnly(id)).sort((a, b) => N[b].stats.added - N[a].stats.added)[0];
+  apply(most && N[most].stats.added && hasKids(most) ? [most] : [], { fit: true });
 })();
 </script>

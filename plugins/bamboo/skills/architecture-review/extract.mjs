@@ -9,6 +9,10 @@
 // file), the root folder under review, the base and head commits, and the containers
 // (top-level parts of the system) as path prefixes under the root. Git runs at the
 // repository's top level, so the script works from any directory.
+//
+// With `proposal` (the path of a proposal.json, relative to the config file) it maps a
+// change nobody has built: "after" is the code at `base` with the proposed files and
+// imports added in memory, and `head` is not read. Nothing is written to the repository.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -18,7 +22,11 @@ import path from 'node:path';
 const configPath = process.argv[2];
 if (!configPath) { console.error('usage: node extract.mjs <config.json> > facts.json'); process.exit(2); }
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
-const { base, head } = config;
+const proposal = config.proposal
+  ? JSON.parse(readFileSync(path.resolve(path.dirname(path.resolve(configPath)), config.proposal), 'utf8'))
+  : null;
+const base = config.base;
+const head = proposal ? base : config.head;
 const root = config.root && config.root !== '.' ? config.root.replace(/\/+$/, '') : '.';
 const repoDir = path.resolve(path.dirname(path.resolve(configPath)), config.repoDir ?? '.');
 const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: repoDir, encoding: 'utf8' }).trim();
@@ -127,6 +135,44 @@ function graph(rev) {
   };
 }
 
+// The code at `base` with a proposal applied: the same shape graph() returns. Exits 1,
+// naming each problem, if the proposal does not fit the code.
+function propose(before, { add = {}, change = {}, remove = [] }) {
+  const problems = [];
+  const had = new Set(before.files);
+  const gone = new Set(remove);
+  const has = new Set([...before.files.filter((f) => !gone.has(f)), ...Object.keys(add)]);
+  const edges = new Map(before.edges.filter(([a]) => !gone.has(a)).map(([a, b, t]) => [`${a}\t${b}`, t]));
+  const pkgs = Object.fromEntries(Object.entries(before.pkgs).filter(([f]) => !gone.has(f)).map(([f, p]) => [f, [...p]]));
+  const about = { ...before.about };
+  for (const f of Object.keys(add)) {
+    if (had.has(f)) problems.push(`add: "${f}" already exists`);
+    if (!CODE.test(f) && path.posix.basename(f) !== 'package.json') problems.push(`add: "${f}" is not a kind of file the map shows`);
+    if (excluded(f)) problems.push(`add: "${f}" is excluded from the map`);
+    if (!add[f].about) problems.push(`add: "${f}" has no about`);
+    about[f] = add[f].about;
+  }
+  for (const f of Object.keys(change)) if (!had.has(f) || gone.has(f)) problems.push(`change: no file "${f}"`);
+  for (const f of remove) if (!had.has(f)) problems.push(`remove: no file "${f}"`);
+  for (const [f, { imports = [], packages = [], drops = [] }] of [...Object.entries(add), ...Object.entries(change)]) {
+    for (const to of drops) if (!edges.delete(`${f}\t${to}`)) problems.push(`"${f}" does not import "${to}", so cannot drop it`);
+    for (const spec of imports) {
+      const to = spec.replace(/^type:/, '');
+      if (!has.has(to)) { problems.push(`"${f}" imports "${to}", which is neither in the code nor proposed`); continue; }
+      const key = `${f}\t${to}`;
+      edges.set(key, spec === to ? 0 : edges.get(key) ?? 1);
+    }
+    if (packages.length) pkgs[f] = [...new Set([...(pkgs[f] ?? []), ...packages])].sort();
+  }
+  // Whatever still imports a removed file would have to change, so the proposal must say so.
+  for (const e of edges.keys()) {
+    const [from, to] = e.split('\t');
+    if (gone.has(to)) problems.push(`remove: "${to}" is still imported by "${from}"; list that under change, with it in drops`);
+  }
+  if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  return { files: [...has], edges: [...edges].map(([e, t]) => [...e.split('\t'), t]), pkgs, about };
+}
+
 // What a file says it does: its leading comment block, as one paragraph.
 function headerComment(src) {
   const lines = src.replace(/^#!.*\n/, '').split('\n');
@@ -191,8 +237,8 @@ function lineCount(rev, files) {
 }
 
 const before = graph(base);
-const after = graph(head);
-const stat = numstat();
+const after = proposal ? propose(before, proposal) : graph(head);
+const stat = proposal ? Object.fromEntries(Object.keys(proposal.change ?? {}).map((f) => [f, { add: 0, del: 0 }])) : numstat();
 const { prs, byFile } = prsByFile();
 const sizeBefore = lineCount(base, before.files);
 const sizeAfter = lineCount(head, after.files);
@@ -312,6 +358,7 @@ const out = {
   title: config.title,
   repo: config.repo,
   root,
+  proposal: !!proposal,
   base: { sha: git('rev-parse', '--short', base).trim(), label: config.baseLabel ?? base },
   head: { sha: git('rev-parse', '--short', head).trim(), label: config.headLabel ?? head },
   prs,

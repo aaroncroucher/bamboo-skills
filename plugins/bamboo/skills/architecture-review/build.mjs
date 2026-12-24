@@ -39,6 +39,18 @@ for (const s of review.sequences || []) {
   };
   for (const c of s.calls || []) walk(c, 0);
 }
+if (facts.proposal) {
+  // A proposal says where each feature would live, so no proposed file may be left out.
+  if ((review.findings || []).length) problems.push('findings: a proposal has features, not findings');
+  const covered = new Set();
+  const cover = (id) => { covered.add(id); for (const c of facts.nodes[id]?.children || []) cover(c); };
+  for (const f of review.features || []) {
+    if (!f.id || !f.title) problems.push(`features.${f.id ?? '?'}: needs an id and a title`);
+    if (!(f.nodes || []).length) problems.push(`features.${f.id}: names no nodes`);
+    for (const id of f.nodes || []) { need(id, `features.${f.id}`); cover(id); }
+  }
+  for (const n of Object.values(facts.nodes)) if (n.kind === 'file' && n.status === 'added' && !n.test && !covered.has(n.id)) problems.push(`features: none names the proposed file "${n.id}"`);
+} else if ((review.features || []).length) problems.push('features: only a proposal has them');
 for (const f of review.findings || []) {
   if (!f.id || !f.title) problems.push(`findings.${f.id ?? '?'}: needs an id and a title`);
   if (!(f.nodes || []).length) problems.push(`findings.${f.id}: names no nodes`);
@@ -49,5 +61,5 @@ if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 
 const viewer = readFileSync(path.join(here, 'viewer.html'), 'utf8');
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-writeFileSync(path.join(dir, 'index.html'), viewer.replace('{{TITLE}}', () => esc(`${review.title} architecture`)));
+writeFileSync(path.join(dir, 'index.html'), viewer.replace('{{TITLE}}', () => esc(`${review.title} ${facts.proposal ? 'proposed map' : 'architecture'}`)));
 console.log(`wrote ${path.join(dir, 'index.html')}`);

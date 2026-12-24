@@ -37,3 +37,5 @@ After pushing a `claude/` branch, open its PR with the `bamboo:pr` skill.
 - `python3 plugins/bamboo/hooks/tests/test_shell_guard.py` runs the shell merge
   guard's cases, and `python3 plugins/bamboo/hooks/tests/test_guard_merge.py` the
   merge tool guard's; each exits 1 on any failure.
+- `node --test plugins/bamboo/skills/architecture-review/tests/proposal.test.mjs` runs the
+  architecture map's proposal tools against a small repository.
