@@ -14,7 +14,7 @@ Two parts, one page:
 1. **Explainer** — what the change does, in plain language, for a reader who has not
    seen the code. Include: what a person can do after this change; a diagram of the
    moving parts; for an architecture doc, where each feature would live, with a link to
-   the interactive map, described as a best guess; one or two walkthroughs of key flows (sequence diagrams); where the
+   the interactive map if there is one, described as a best guess; one or two walkthroughs of key flows (sequence diagrams); where the
    doc goes beyond existing ADRs (the decisions to check before approving); the
    independent review's results (see [independent-review.md](independent-review.md));
    what is deliberately left for later; a short glossary if new terms appear.

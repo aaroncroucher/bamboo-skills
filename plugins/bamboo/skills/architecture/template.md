@@ -11,9 +11,10 @@
 
 ## Boundaries
 
-A best guess at where the work lands, not a commitment: the build may place things
-differently where the code argues for it, and the plan will say so. The
-[interactive map]([artifact link]) opens each part down to its files.
+The diagram, the feature table and the map are a best guess at where the work lands, not
+a commitment: the plan may place things differently where the code argues for it, and says
+where it does. The Modules table is the contract. The [interactive map]([artifact link])
+opens each part down to its files.
 
 ```mermaid
 flowchart TB

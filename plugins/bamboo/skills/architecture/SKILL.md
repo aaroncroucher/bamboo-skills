@@ -113,6 +113,10 @@ each module, light up where a feature would live and step through how it would w
 "Map a proposal" in [review-format.md](../architecture-review/review-format.md). It writes
 nothing to the repository.
 
+The tools read imports only from JavaScript and TypeScript. For code mostly in another
+language, skip the map: leave its link out of the doc, say why there, and rely on the
+diagram and the feature table.
+
 The map checks the doc. If it shows a dependency the module table doesn't allow, or a
 proposed file no feature needs, fix whichever is wrong.
 
@@ -153,8 +157,8 @@ The skill is working if:
 
 - Architecture options with trade-offs are presented before any plan exists
 - Each approved change produces one short file in the architecture docs folder
-- Every doc has a diagram of the whole system, a table of where each feature would live, and
-  a linked interactive map, and all three agree
+- Every doc has a diagram of the whole system, a table of where each feature would live and,
+  where the tools can read the code, a linked interactive map, and they agree
 - A mobile-friendly review artifact is published, linked in the doc, and reviewed
   before approval
 - Every doc gets an independent review, which checks every accepted ADR, before

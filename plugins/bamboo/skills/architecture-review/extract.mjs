@@ -142,7 +142,7 @@ function propose(before, { add = {}, change = {}, remove = [] }) {
   const had = new Set(before.files);
   const gone = new Set(remove);
   const has = new Set([...before.files.filter((f) => !gone.has(f)), ...Object.keys(add)]);
-  const edges = new Map(before.edges.filter(([a, b]) => !gone.has(a) && !gone.has(b)).map(([a, b, t]) => [`${a}\t${b}`, t]));
+  const edges = new Map(before.edges.filter(([a]) => !gone.has(a)).map(([a, b, t]) => [`${a}\t${b}`, t]));
   const pkgs = Object.fromEntries(Object.entries(before.pkgs).filter(([f]) => !gone.has(f)).map(([f, p]) => [f, [...p]]));
   const about = { ...before.about };
   for (const f of Object.keys(add)) {
@@ -163,6 +163,11 @@ function propose(before, { add = {}, change = {}, remove = [] }) {
       edges.set(key, spec === to ? 0 : edges.get(key) ?? 1);
     }
     if (packages.length) pkgs[f] = [...new Set([...(pkgs[f] ?? []), ...packages])].sort();
+  }
+  // Whatever still imports a removed file would have to change, so the proposal must say so.
+  for (const e of edges.keys()) {
+    const [from, to] = e.split('\t');
+    if (gone.has(to)) problems.push(`remove: "${to}" is still imported by "${from}"; list that under change, with it in drops`);
   }
   if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
   return { files: [...has], edges: [...edges].map(([e, t]) => [...e.split('\t'), t]), pkgs, about };

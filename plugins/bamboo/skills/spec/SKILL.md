@@ -59,6 +59,10 @@ do not reopen them. Options here cover implementation choices within those
 boundaries. If a good plan requires deviating from the approved architecture, stop
 and return to the `architecture` skill.
 
+The doc's decisions, Modules table and acceptance stories bind the plan. Its diagram,
+"Where each feature would live" table and map are a best guess: placing a file elsewhere
+within the same module boundaries is not a deviation, but the plan says where it does.
+
 Present 2–3 options as a trade-off table plus short narrative. For each option:
 
 - Pros and cons
@@ -81,7 +85,8 @@ Run /verify when all tasks are ticked.
 ```
 
 **Plan header:** goal, link to the approved architecture change doc, tech stack, global constraints, phase
-map (if phased).
+map (if phased), and where it differs from the doc's "Where each feature would live" table,
+with the reason (or "as the doc has it").
 
 **Each task:**
 
@@ -134,6 +139,8 @@ Before presenting, verify:
 
 - No placeholders ("TBD", "similar to Task N", etc.)
 - No contradictions with existing ADRs
+- Every file the tasks create or change matches the doc's "Where each feature would live"
+  table, or the plan header says where it differs
 - Architecture update tasks present if the plan changes the architecture
 - All four clarifying areas from Step 1 are addressed in the plan
 - Each phase is independently completable
