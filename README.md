@@ -72,12 +72,19 @@ The skills own the shared formats: `bamboo:pr` holds the PR template and
 `bamboo:adr` holds the ADR format. Keep no `.github/pull_request_template.md` and no
 format `CLAUDE.md` in the decisions folders, so they can't drift from the skills.
 
-and deny the other ways to merge in the project's `.claude/settings.json`, so the
-hooked tool is the only one:
+and deny the other ways to merge, or to commit without a PR, in the project's
+`.claude/settings.json`, so agents use the hooked tool:
 
 ```json
-{ "permissions": { "deny": ["mcp__github__enable_pr_auto_merge", "Bash(gh pr merge:*)"] } }
+{ "permissions": { "deny": [
+  "mcp__github__enable_pr_auto_merge", "Bash(gh pr merge:*)",
+  "mcp__github__create_or_update_file", "mcp__github__push_files", "mcp__github__delete_file"
+] } }
 ```
+
+These stop the usual routes, not every one: an agent could still write to the default
+branch from the shell. Only GitHub branch rules on the default branch stop that, so add
+them where the repo's plan has them.
 
 The merge hook only runs where the installed plugin has it, so an environment with
 an old bamboo version merges unguarded. To block that, give the project its own
@@ -94,12 +101,15 @@ The plugin ships a PreToolUse hook (`plugins/bamboo/hooks/guard-merge.sh`) on
 merge unless the PR is open and not a draft, every check on its head commit passed,
 no review thread is unresolved, and a PR that changes anything but `*.md` carries
 the `code-reviewed` label `bamboo:review-build` adds. The merge must name the head
-commit it checked (`expectedHeadSha`). If it can't check, it blocks. A second hook
+commit it checked (`expectedHeadSha`). If it can't check, it blocks. When all of that
+holds and the PR changes a file in any folder named `decisions`, it asks the human,
+naming the files. A decisions folder must have that name to be found. A second hook
 (`guard-merge-bash.sh`) blocks merging from the shell (`gh pr merge`, or `gh api` /
-`curl` to a PR's merge endpoints), so the checked tool is the only way to merge. It
-matches command text, so a command that only quotes those words (a commit message
-passed with `-m`, say) is blocked too: put such text in a file (`git commit -F`).
-See [the ADR](docs/decisions/2026-11-14-agents-merge-prs-after-checks-and-review.md).
+`curl` to a PR's merge endpoints), so agents merge with the checked tool. It
+matches command text, so a disguised command can get past it, and a command that only
+quotes those words (a commit message passed with `-m`, say) is blocked too: put such
+text in a file (`git commit -F`).
+See [the ADR](docs/decisions/2026-12-23-agents-merge-prs-and-ask-when-a-decision-changed.md).
 
 ## Changing a skill
 
