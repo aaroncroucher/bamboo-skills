@@ -5,8 +5,10 @@
 # (expectedHeadSha), no review thread is unresolved, and, when the PR
 # changes any file other than *.md, bamboo:review-build has labelled it
 # `code-reviewed`. Blocks (exit 2, reasons on stderr) when any condition fails or
-# can't be checked. See docs/decisions/2026-11-14-agents-merge-prs-after-checks-and-review.md
-# in the bamboo plugin's repo.
+# can't be checked. When all hold and the PR changes a file in a folder named
+# `decisions`, asks the human, naming the files. See
+# docs/decisions/2026-12-23-agents-merge-prs-and-ask-when-a-decision-changed.md
+# in the bamboo plugin's repo. Cases are in tests/test_guard_merge.py.
 set -u
 
 input=$(cat)
@@ -124,6 +126,15 @@ if changes_code and REVIEWED_LABEL not in labels:
 
 if reasons:
     block(reasons)
+
+decisions = [f for f in files if "decisions" in f.split("/")[:-1]]
+if decisions:
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "ask",
+        "permissionDecisionReason": f"PR #{number} changes decision records: " + ", ".join(decisions)
+            + ". Allow the merge only if you approved these changes.",
+    }}))
 PY
 code=$?
 # Anything but a clean pass (0) or a deliberate block (2) is a crash: block, don't allow.

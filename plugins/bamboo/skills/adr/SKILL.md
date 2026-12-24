@@ -16,8 +16,8 @@ just as much, the reasoning behind it (Context, Alternatives, Consequences). App
 of an architecture doc or a plan does **not** cover the ADRs that come out of it.
 This skill is the only path for changing anything in the decisions folder(s): writing,
 editing, renaming or deleting a file all need the human's approval of the exact change
-in chat first. Projects may back this up with `ask` permission rules and a shell
-hook on those folders; never work around them.
+in chat first. Reading and searching them needs no approval. As a backstop, the merge
+hook asks the human before merging a PR that changes a decisions folder.
 
 **Project paths.** Where this skill names a folder, use the path the project's
 `CLAUDE.md` gives under its `Bamboo skills` heading. Without one, use the default shown.
@@ -75,9 +75,7 @@ write a `Proposed` ADR to park it — leave it in the plan or architecture doc.
 
 ### 4. Write exactly what was approved
 
-Write the approved text to `<decisions folder>/YYYY-MM-DD-<slug>.md` with the `Write` or `Edit` tool — never via Bash (`cat >`,
-`tee`, `sed -i`, `git mv`), which would bypass any permission prompt the project sets on
-these paths. Set `Status: Accepted` only because the human approved it in step 3.
+Write the approved text to `<decisions folder>/YYYY-MM-DD-<slug>.md`. Set `Status: Accepted` only because the human approved it in step 3.
 
 To change an accepted ADR, run this skill for its whole reissue, never for part of
 it; the only edit allowed to the old file is its status line (`Superseded`, linking
@@ -90,5 +88,4 @@ The skill is working if:
 - No ADR file appears in a diff that wasn't shown in full in chat and approved first
 - Each ADR draft in chat carries weakest point, evidence, and conflicts
 - Tasks that don't warrant an ADR end with a one-line "No ADR: <reason>"
-- Writes to the decisions folder raise a permission prompt, if the project sets `ask`
-  rules on it in `.claude/settings.json`
+- Merging a PR that changes a decisions folder raises a permission prompt naming the files

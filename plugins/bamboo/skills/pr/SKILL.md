@@ -102,6 +102,10 @@ the shell; the plugin blocks those too. The plugin's merge hook (`hooks/guard-me
 checks the same conditions and blocks the merge if any fails; if it blocks, fix
 what it names and try again once the next event arrives. Never work around it.
 
+If the PR changes a decisions folder, the hook then asks the human, naming the files.
+Before you call the merge tool, say in one line which ADRs the PR adds or changes and
+where the human approved each. If they decline, leave the PR open and ask what to change.
+
 After the merge, tell the human in one line, unsubscribe with
 `unsubscribe_pr_activity`, and stop. Merging doesn't release anything: release
 steps stay with the human. If the PR added or changed a walkthrough, first follow the

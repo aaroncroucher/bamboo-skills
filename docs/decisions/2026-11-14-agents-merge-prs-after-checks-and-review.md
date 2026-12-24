@@ -1,6 +1,6 @@
 # Agents merge their own PRs once checks and review are done
 
-- Status: Accepted
+- Status: Superseded by [Agents merge their own PRs, and ask first when a decision record changed](2026-12-23-agents-merge-prs-and-ask-when-a-decision-changed.md)
 - Date: 2026-11-14
 
 ## Context
