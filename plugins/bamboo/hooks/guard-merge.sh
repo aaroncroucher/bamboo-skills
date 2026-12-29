@@ -13,7 +13,7 @@ set -u
 
 input=$(cat)
 HOOK_INPUT="$input" python3 - <<'PY'
-import base64, json, os, re, subprocess, sys
+import base64, calendar, json, os, re, subprocess, sys, time
 
 REVIEWED_LABEL = "code-reviewed"
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
@@ -73,35 +73,70 @@ if open_threads:
 
 runs = api(f"{base}/commits/{sha}/check-runs?per_page=100", paginate=True,
            jq=".check_runs[] | {name, status, conclusion, suite: .check_suite.id}")
-# Only each workflow's newest run on the head commit counts: marking a PR ready runs its
-# workflows again on the same commit, and the runs from before then stay listed.
-newest, replaced = {}, set()
-for w in sorted(api(f"{base}/actions/runs?head_sha={sha}&event=pull_request&per_page=100", paginate=True,
-                    jq=".workflow_runs[] | {id, workflow: .workflow_id, name, suite: .check_suite_id, "
-                       "created: .created_at, status, conclusion}"), key=lambda w: w["id"]):
-    if w["workflow"] in newest:
-        replaced.add(newest[w["workflow"]]["suite"])
-    newest[w["workflow"]] = w
-runs = [r for r in runs if r.get("suite") not in replaced]
+workflow_runs = api(f"{base}/actions/runs?head_sha={sha}&event=pull_request&per_page=100", paginate=True,
+                    jq=".workflow_runs[] | {id, workflow: .workflow_id, name, path, suite: .check_suite_id, "
+                       "created: .created_at, status, conclusion, prs: [.pull_requests[].number]}")
+
+def ran(r):
+    return r.get("conclusion") != "skipped"
+
+def did_fail(r):
+    return r.get("status") == "completed" and r.get("conclusion") not in OK_CONCLUSIONS
+
+# Marking a PR ready runs its workflows again on the same commit, and can cancel the run before.
+# A cancelled run gives way to a newer one that ran. Any other failure on the commit counts.
+replaced = [w for w in workflow_runs if w["conclusion"] == "cancelled" and any(
+    n["workflow"] == w["workflow"] and n["id"] > w["id"] and ran(n) for n in workflow_runs)]
+replaced_suites = {w["suite"] for w in replaced}
+runs = [r for r in runs if r.get("suite") not in replaced_suites]
+counted = [w for w in workflow_runs if w["suite"] not in replaced_suites]
 
 # A project may skip its checks while a PR is a draft, and GitHub reports a skipped run as
-# finished. Times are UTC in one format, so they compare as text.
-skipped = [w for w in newest.values() if w.get("conclusion") == "skipped"]
-if skipped:
+# finished. So a workflow with a draft condition must have run since the PR was marked ready.
+SETTLE = 120  # seconds for GitHub to list the runs that marking a PR ready starts
+
+def seconds(at):
+    return calendar.timegm(time.strptime(at, "%Y-%m-%dT%H:%M:%SZ"))
+
+def workflow_code(path):
+    # The workflow file on the head commit, without its comments.
+    text = api("%s/contents/%s?ref=%s" % (base, path, sha), jq=".content | tojson")
+    body = base64.b64decode(text[0]).decode("utf-8", "replace") if text else ""
+    return "\n".join(line.split("#", 1)[0] for line in body.splitlines())
+
+did_run = {w["workflow"] for w in counted if ran(w)}
+newest_skip = {w["workflow"]: w for w in sorted(counted, key=lambda w: w["id"]) if not ran(w)}
+unrun = [w for id, w in newest_skip.items() if id not in did_run]
+if unrun:
     ready = api(f"{base}/issues/{number}/timeline?per_page=100", paginate=True,
                 jq='.[] | select(.event == "ready_for_review") | .created_at | tojson')
-    stale = [w["name"] for w in skipped if ready and w["created"] <= max(ready)]
+    stale = []
+    for w in unrun if ready else []:
+        code = workflow_code(w["path"].split("@")[0])
+        if re.search(r"\bdraft\b", code) and (
+                seconds(w["created"]) <= seconds(max(ready))
+                or time.time() < seconds(max(ready)) + SETTLE
+                or not re.search(r"\bready_for_review\b", code)):
+            stale.append(w["name"])
     if stale:
         reasons.append("skipped while the PR was a draft, and not run since it was marked ready: "
-                       + ", ".join(stale) + ". Wait for them to start; if they don't, their workflow "
-                       "must list ready_for_review in its pull_request types.")
+                       + ", ".join(stale) + ". Give them two minutes to start; if they don't, their "
+                       "workflow must list ready_for_review in its pull_request types.")
+
+# GitHub doesn't say which PR a run was for, only which open PRs share its commit.
+others = {n for w in workflow_runs for n in w["prs"]} - {number}
+if others and (replaced or set(newest_skip) & did_run):
+    reasons.append("another open PR has the same head commit (" + ", ".join(f"#{n}" for n in sorted(others))
+                   + "), so its checks can't be told from this PR's: close one, or ask the human to merge.")
 
 pending = [r["name"] for r in runs if r.get("status") != "completed"]
 if not pending:
     # A run that has just started may have no checks yet.
-    pending = [w["name"] for w in newest.values() if w.get("status") != "completed"]
-failed = [r["name"] for r in runs
-          if r.get("status") == "completed" and r.get("conclusion") not in OK_CONCLUSIONS]
+    pending = [w["name"] for w in counted if w.get("status") != "completed"]
+failed = [r["name"] for r in runs if did_fail(r)]
+# A run can end without making a check: cancelled before it began, or unable to start.
+named = {r.get("suite") for r in runs if did_fail(r)}
+failed += [w["name"] for w in counted if did_fail(w) and w["suite"] not in named]
 if pending:
     reasons.append("checks still running: " + ", ".join(pending) + ".")
 if failed:
@@ -128,11 +163,8 @@ def pr_workflows():
     names = []
     for f in json.loads(out.stdout):
         if f.get("type") == "file" and f["name"].endswith((".yml", ".yaml")):
-            text = api("%s/contents/%s?ref=%s" % (base, f["path"], sha), jq=".content | tojson")
-            body = base64.b64decode(text[0]).decode("utf-8", "replace") if text else ""
-            # Ignore comments; pull_request_target runs on the base, so it does not count.
-            code = "\n".join(line.split("#", 1)[0] for line in body.splitlines())
-            if re.search(r"\bpull_request\b", code):
+            # pull_request_target runs on the base, so it does not count.
+            if re.search(r"\bpull_request\b", workflow_code(f["path"])):
                 names.append(f["name"])
     return names
 
