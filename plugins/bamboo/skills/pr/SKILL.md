@@ -89,7 +89,9 @@ A docs-only PR has no review: end the turn and wait for its checks. For a code P
 2. Fix what it found, run the project's checks here again, and push all the fixes
    together.
 3. Once every thread is resolved, mark the PR ready (`mcp__github__update_pull_request`
-   with `draft: false`). This starts CI on the reviewed code. End the turn and wait for it.
+   with `draft: false`). This starts CI on the reviewed code, if the project has CI for
+   these files. Go straight to step 5, and end the turn only if checks are running or
+   still to start: where there are none, no event will come to wake you.
 4. If CI fails, or the human asks for a change, a single small fix can go straight to the
    PR. For anything that will take more than one push, make the PR a draft again first
    (`draft: true`), and mark it ready when the work is done.
@@ -103,9 +105,8 @@ the human: it blocks the merge until they resolve it.
 
 ### 5. Merge
 
-Check whether the PR is ready right after opening it, after `review-build` labels
-it, and on every PR event: a docs-only PR in a repo without CI, or a review with
-zero findings, may never send another event. Ready means **all** of:
+Check whether the PR is ready right after opening it, right after marking it ready, and
+on every PR event: a PR in a repo without CI may never send another event. Ready means **all** of:
 
 - [ ] Every check on the latest commit has finished and none failed. A check skipped
       while the PR was a draft doesn't count: it must have run since.

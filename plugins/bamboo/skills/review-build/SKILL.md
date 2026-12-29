@@ -41,9 +41,11 @@ review:
    "general-purpose"`, not `fork`) so it reviews without the build context.
    Prompt it with only:
 
-   > Run the `code-review` skill with args `<PR number> --comment` on
-   > <owner>/<repo>. Report back the number of findings posted, one line
-   > each.
+   > Run the `code-review` skill with args `<PR URL> --comment`. Report back the
+   > number of findings posted, one line each.
+
+   Give the PR's full URL, never its number alone: a number means a PR in whichever
+   repo the subagent starts in, so the comments can land on the wrong one.
 
 2. Once the subagent reports back, add the `code-reviewed` label with the
    add-labels endpoint, which appends and leaves other labels alone:
@@ -56,8 +58,9 @@ review:
    posted.
 4. The findings land as PR review comments, which reach this session through
    the PR subscription. Handle them as normal review comments. Then mark the PR
-   ready so CI runs on the reviewed code (`pr` skill, step 4) — straight away if
-   the review posted no findings, since no further event may arrive.
+   ready so CI runs on the reviewed code, and check whether it can merge (`pr`
+   skill, steps 4 and 5) — straight away if the review posted no findings, since
+   no further event may arrive.
 
 ## Verification
 
