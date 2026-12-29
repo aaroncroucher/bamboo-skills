@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # PreToolUse hook (mcp__github__merge_pull_request): allow an agent's merge only when
 # the PR is open and not a draft, every check run and commit status on its head commit
-# has finished without failing, the merge is pinned to that head commit
-# (expectedHeadSha), no review thread is unresolved, and, when the PR
-# changes any file other than *.md, bamboo:review-build has labelled it
-# `code-reviewed`. Blocks (exit 2, reasons on stderr) when any condition fails or
+# has finished without failing (one skipped while the PR was a draft must have run since),
+# the merge is pinned to that head commit (expectedHeadSha), no review thread is
+# unresolved, and, when the PR changes any file other than *.md, bamboo:review-build has
+# labelled it `code-reviewed`. Blocks (exit 2, reasons on stderr) when any condition fails or
 # can't be checked. When all hold and the PR changes a file in a folder named
 # `decisions`, asks the human, naming the files. See
 # docs/decisions/2026-12-23-agents-merge-prs-and-ask-when-a-decision-changed.md
@@ -72,8 +72,34 @@ if open_threads:
     reasons.append(f"{len(open_threads)} review thread(s) unresolved ({where}).")
 
 runs = api(f"{base}/commits/{sha}/check-runs?per_page=100", paginate=True,
-           jq=".check_runs[] | {name, status, conclusion}")
+           jq=".check_runs[] | {name, status, conclusion, suite: .check_suite.id}")
+# Only each workflow's newest run on the head commit counts: marking a PR ready runs its
+# workflows again on the same commit, and the runs from before then stay listed.
+newest, replaced = {}, set()
+for w in sorted(api(f"{base}/actions/runs?head_sha={sha}&event=pull_request&per_page=100", paginate=True,
+                    jq=".workflow_runs[] | {id, workflow: .workflow_id, name, suite: .check_suite_id, "
+                       "created: .created_at, status, conclusion}"), key=lambda w: w["id"]):
+    if w["workflow"] in newest:
+        replaced.add(newest[w["workflow"]]["suite"])
+    newest[w["workflow"]] = w
+runs = [r for r in runs if r.get("suite") not in replaced]
+
+# A project may skip its checks while a PR is a draft, and GitHub reports a skipped run as
+# finished. Times are UTC in one format, so they compare as text.
+skipped = [w for w in newest.values() if w.get("conclusion") == "skipped"]
+if skipped:
+    ready = api(f"{base}/issues/{number}/timeline?per_page=100", paginate=True,
+                jq='.[] | select(.event == "ready_for_review") | .created_at | tojson')
+    stale = [w["name"] for w in skipped if ready and w["created"] <= max(ready)]
+    if stale:
+        reasons.append("skipped while the PR was a draft, and not run since it was marked ready: "
+                       + ", ".join(stale) + ". Wait for them to start; if they don't, their workflow "
+                       "must list ready_for_review in its pull_request types.")
+
 pending = [r["name"] for r in runs if r.get("status") != "completed"]
+if not pending:
+    # A run that has just started may have no checks yet.
+    pending = [w["name"] for w in newest.values() if w.get("status") != "completed"]
 failed = [r["name"] for r in runs
           if r.get("status") == "completed" and r.get("conclusion") not in OK_CONCLUSIONS]
 if pending:
@@ -110,7 +136,7 @@ def pr_workflows():
                 names.append(f["name"])
     return names
 
-if not runs and not status.get("total_count", 0):
+if not runs and not pending and not status.get("total_count", 0):
     # Checks may not have started yet: wait for them if a workflow runs on PRs.
     waiting = pr_workflows()
     if waiting:

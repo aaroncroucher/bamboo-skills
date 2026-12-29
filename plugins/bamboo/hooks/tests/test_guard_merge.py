@@ -16,7 +16,20 @@ if "/files" in path:
 elif "/ccr/review_threads" in path:
     print(json.dumps(pr["threads"]))
 elif "/check-runs" in path:
-    print(json.dumps({"name": "lint", "status": "completed", "conclusion": pr["check"]}))
+    # Each workflow run on the head commit reports one check, in a check suite of its own
+    for r in pr["runs"]:
+        if r["conclusion"] != "no checks yet":
+            print(json.dumps({"name": r["workflow"], "status": "completed" if r["conclusion"] else "queued",
+                              "conclusion": r["conclusion"], "suite": r["id"]}))
+elif "/actions/runs" in path:
+    for r in pr["runs"]:
+        done = r["conclusion"] not in (None, "no checks yet")
+        print(json.dumps({"id": r["id"], "workflow": r["workflow"], "name": r["workflow"], "suite": r["id"],
+                          "created": r["created"], "status": "completed" if done else "queued",
+                          "conclusion": r["conclusion"] if done else None}))
+elif "/timeline" in path:
+    for at in pr["ready"]:
+        print(json.dumps(at))
 elif path.endswith("/status"):
     print(json.dumps({"total_count": 0, "state": "pending"}))
 else:
@@ -25,8 +38,19 @@ else:
 '''
 
 
-def run(files, labels=(), check="success", threads=(), total=None):
-    pr = {"files": files, "total": len(files) if total is None else total, "labels": list(labels), "check": check, "threads": list(threads)}
+def wf(conclusion, minute, workflow="lint"):
+    """A workflow run on the head commit, created `minute` minutes past ten."""
+    return {"workflow": workflow, "conclusion": conclusion, "created": at(minute)}
+
+
+def at(minute):
+    return f"2026-01-01T10:{minute:02}:00Z"
+
+
+def run(files, labels=(), check="success", threads=(), total=None, runs=None, ready=()):
+    runs = [wf(check, 0)] if runs is None else runs
+    pr = {"files": files, "total": len(files) if total is None else total, "labels": list(labels), "threads": list(threads),
+          "runs": [{**r, "id": i} for i, r in enumerate(runs, 1)], "ready": [at(m) for m in ready]}
     call = {"tool_input": {"owner": "o", "repo": "r", "pullNumber": 5, "expectedHeadSha": SHA}}
     with tempfile.TemporaryDirectory() as d:
         gh = os.path.join(d, "gh")
@@ -68,6 +92,35 @@ CASES = [  # what, arguments, expected outcome, text the reason must hold
     ("a decision with unreviewed code", dict(files=["docs/decisions/x.md", "a.py"]), "block", ["code-reviewed"]),
     ("a decision with reviewed code", dict(files=["docs/decisions/x.md", "a.py"], labels=["code-reviewed"]),
      "ask", ["docs/decisions/x.md"]),
+    # A project may skip its checks while the PR is a draft. GitHub reports a skipped check as
+    # finished, so it must not stand in for the run that starts when the PR is marked ready
+    ("skipped as a draft, not run since", dict(files=["a.md"], runs=[wf("skipped", 0)], ready=[5]),
+     "block", ["lint", "marked ready"]),
+    ("skipped as a draft in the second it was marked ready", dict(files=["a.md"], runs=[wf("skipped", 5)], ready=[5]),
+     "block", ["marked ready"]),
+    ("skipped as a draft, one of two run since",
+     dict(files=["a.md"], runs=[wf("skipped", 0), wf("skipped", 0, "test"), wf("success", 5)], ready=[5]),
+     "block", ["test", "marked ready"]),
+    ("skipped as a draft, running now", dict(files=["a.md"], runs=[wf("skipped", 0), wf(None, 5)], ready=[5]),
+     "block", ["still running"]),
+    ("skipped as a draft, started with no checks yet",
+     dict(files=["a.md"], runs=[wf("skipped", 0), wf("no checks yet", 5)], ready=[5]), "block", ["still running"]),
+    ("skipped as a draft, failed since", dict(files=["a.md"], runs=[wf("skipped", 0), wf("failure", 5)], ready=[5]),
+     "block", ["checks failed"]),
+    ("skipped as a draft, passed since", dict(files=["a.md"], runs=[wf("skipped", 0), wf("success", 5)], ready=[5]),
+     "pass", []),
+    ("marked ready twice, not run since the second",
+     dict(files=["a.md"], runs=[wf("skipped", 0)], ready=[0, 5]), "block", ["marked ready"]),
+    ("run while a draft", dict(files=["a.md"], runs=[wf("success", 0)], ready=[5]), "pass", []),
+    # Only a workflow's newest run on the commit counts: marking the PR ready can cancel the draft's
+    ("cancelled by a newer run that passed", dict(files=["a.md"], runs=[wf("cancelled", 0), wf("success", 5)], ready=[5]),
+     "pass", []),
+    ("passed, then failed", dict(files=["a.md"], runs=[wf("success", 0), wf("failure", 5)]), "block", ["checks failed"]),
+    ("another workflow's failure", dict(files=["a.md"], runs=[wf("failure", 0, "test"), wf("success", 5)]),
+     "block", ["checks failed: test"]),
+    # A check that skips itself for its own reasons still counts as passed
+    ("skipped, never a draft", dict(files=["a.md"], check="skipped"), "pass", []),
+    ("skipped after it was marked ready", dict(files=["a.md"], runs=[wf("skipped", 6)], ready=[5]), "pass", []),
 ]
 
 fail = 0

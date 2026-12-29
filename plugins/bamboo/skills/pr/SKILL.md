@@ -3,9 +3,9 @@ name: pr
 description: >-
   Use right after pushing a branch with work for the human to review, or when
   asked to open a pull request. Opens one PR to the default branch with this
-  skill's template filled in, and subscribes to its activity. Also use when a
-  PR event shows its checks green and its review threads resolved:
-  squash-merges it once the merge hook allows.
+  skill's template filled in, as a draft until its code is reviewed, and
+  subscribes to its activity. Also use when a PR event shows its checks green
+  and its review threads resolved: squash-merges it once the merge hook allows.
 ---
 
 # PR
@@ -67,15 +67,35 @@ itself later.
 ### 3. Open it
 
 Create the PR with `mcp__github__create_pull_request`, base = the default branch.
-Use a plain title that says what the change does. Open it as a draft only when the
-human said more work will follow before review.
+Use a plain title that says what the change does.
 
-### 4. Subscribe and wait
+- **A PR that changes code** opens as a draft (`draft: true`), and stays one until its
+  review is done. A project can then skip CI on drafts, so its paid checks run once, on
+  the code that will merge, and not again for every round of fixes. First run the
+  project's own checks here (its tests, lint and the rest of what CI runs), and fix what
+  fails: on a draft, nothing else will catch it. Name any you can't run here in the body.
+- **A docs-only PR** (every file is `*.md`) opens ready, unless the human said more work
+  will follow.
 
-Subscribe with `subscribe_pr_activity`, give the human the PR link in one line, and
-end the turn. CI results and review comments arrive as events; handle them as the
-session's PR rules say. When a code build finishes and CI is green, the
-`review-build` skill runs once.
+### 4. Subscribe, review, mark ready
+
+Subscribe with `subscribe_pr_activity` and give the human the PR link in one line. CI
+results and review comments arrive as events; handle them as the session's PR rules say.
+
+A docs-only PR has no review: end the turn and wait for its checks. For a code PR:
+
+1. When the build is finished, run the `review-build` skill, once. Don't wait for CI
+   first: a draft may have none.
+2. Fix what it found, run the project's checks here again, and push all the fixes
+   together.
+3. Once every thread is resolved, mark the PR ready (`mcp__github__update_pull_request`
+   with `draft: false`). This starts CI on the reviewed code. End the turn and wait for it.
+4. If CI fails, or the human asks for a change, a single small fix can go straight to the
+   PR. For anything that will take more than one push, make the PR a draft again first
+   (`draft: true`), and mark it ready when the work is done.
+
+If the human said more work will follow, or you're waiting on their answer, leave the PR
+a draft until that's settled.
 
 Resolve a review thread only once you've pushed the fix it asks for, or the
 commenter has agreed with your reply. Leave a thread you disagree with open for
@@ -87,7 +107,8 @@ Check whether the PR is ready right after opening it, after `review-build` label
 it, and on every PR event: a docs-only PR in a repo without CI, or a review with
 zero findings, may never send another event. Ready means **all** of:
 
-- [ ] Every check on the latest commit has finished and none failed.
+- [ ] Every check on the latest commit has finished and none failed. A check skipped
+      while the PR was a draft doesn't count: it must have run since.
 - [ ] No review thread is unresolved.
 - [ ] If the PR changes any file other than `*.md`, `review-build` has run and
       labelled it `code-reviewed`. Docs-only PRs (plans, architecture docs, ADRs)
@@ -124,6 +145,9 @@ The skill is working if:
   human.
 - Each PR body fills every section of this skill's template and names what
   triggered it.
+- A code PR is a draft until its review's findings are fixed, so where a project skips
+  CI on drafts, most PRs run it once.
 - The session subscribes to each PR it opens, and squash-merges it only after its checks
   pass, its threads are resolved, and (for code) its review has posted.
-- The merge hook blocks a merge that skips any of those.
+- The merge hook blocks a merge that skips any of those, or whose checks were only
+  skipped as a draft.

@@ -123,13 +123,14 @@ Steps:
   - [ ] Each "Done when" criterion confirmed
   - [ ] Run /verify
   - [ ] Write the walkthrough with the `walkthrough` skill: [the key workflows]
-  - [ ] Push, wait for green CI, then run the `review-build` skill
+  - [ ] Push, open the PR as a draft, then run the `review-build` skill
+  - [ ] Fix its findings, mark the PR ready, and wait for green CI
 Done when: /verify passes, all criteria confirmed, the walkthrough is in the PR,
-and the review has run
+the review has run, and CI is green on the reviewed code
 ```
 
-In a phased plan, end each phase with the same walkthrough, push, green CI, and
-`review-build` steps. Name each phase's key workflows in its walkthrough step. Leave
+In a phased plan, end each phase with the same walkthrough, push, `review-build`, and
+green CI steps. Name each phase's key workflows in its walkthrough step. Leave
 the walkthrough step out of a phase that changes nothing users see or do, and say
 why in its place ("No walkthrough: migrations only").
 
