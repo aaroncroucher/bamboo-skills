@@ -7,7 +7,7 @@ reviewed, guarded PR merges. Skills appear in sessions as `bamboo:<name>`.
 | Skill | Use |
 | --- | --- |
 | `bamboo:planning` | Start a planning session from a handover doc and ADRs (or build both from scratch), end it with the files to carry forward, or pack the repo's ADRs for one |
-| `bamboo:architecture` | Approve the architecture of a coding task before planning, with an interactive map of where each new feature would live |
+| `bamboo:architecture` | Approve the architecture of a coding task before planning, with an interactive map of where each new feature would live and the interfaces it would add or change |
 | `bamboo:spec` | Plan an implementation against the approved architecture |
 | `bamboo:review-build` | Run one independent code review when a build is finished, before its PR leaves draft |
 | `bamboo:architecture-review` | After a build, show how its architecture changed on an interactive before/after map, and record the refactors the human picks |
@@ -57,7 +57,13 @@ Then tell the skills where things live by adding this to the project's `CLAUDE.m
 - Plans: `docs/plans/`
 - Agent steering docs: (none)
 - Walkthroughs: `e2e/walkthroughs/`
+- Architecture view: `bamboo/architecture-view.md`
 ```
+
+Architecture maps and reviews need no set-up: the main map is drawn from the code. To arrange it
+your own way, or to tell the agent what your reviews should show, add
+`bamboo/architecture-view.md` to the project. Its format is in
+[review-format.md](plugins/bamboo/skills/architecture-review/review-format.md#the-projects-view).
 
 To have agents open and merge PRs without being asked, also add:
 

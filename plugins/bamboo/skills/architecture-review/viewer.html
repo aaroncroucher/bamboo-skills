@@ -12,6 +12,7 @@
   --added: #1b7f45; --added-bg: #dff2e6; --removed: #c22b37; --removed-bg: #fbe3e5;
   --changed: #a35f00; --changed-bg: #fbedd3; --same: #7a8597;
   --shadow: 0 6px 24px rgba(20, 30, 50, .16);
+  --in: #0a7fc2; --in-new: #0a9a5c; --out: #7d35d0; --out-new: #d236bd;
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 }
@@ -20,7 +21,7 @@
     --bg: #0d1219; --surface: #161d28; --surface-2: #212a37; --group: #131a24; --fg: #e4e8ef; --muted: #9aa4b4; --line: #2e3847;
     --accent: #86a8ff; --accent-soft: #1c2948; --on-accent: #0d1219;
     --added: #52c682; --added-bg: #15301f; --removed: #f2727c; --removed-bg: #3a191d;
-    --changed: #f1ab3e; --changed-bg: #392a12; --same: #8a95a6; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+    --in: #5bb8f5; --in-new: #3fdc97; --out: #b48bff; --out-new: #ff80e5; --changed: #f1ab3e; --changed-bg: #392a12; --same: #8a95a6; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
     color-scheme: dark;
   }
 }
@@ -28,7 +29,7 @@
   --bg: #0d1219; --surface: #161d28; --surface-2: #212a37; --group: #131a24; --fg: #e4e8ef; --muted: #9aa4b4; --line: #2e3847;
   --accent: #86a8ff; --accent-soft: #1c2948; --on-accent: #0d1219;
   --added: #52c682; --added-bg: #15301f; --removed: #f2727c; --removed-bg: #3a191d;
-  --changed: #f1ab3e; --changed-bg: #392a12; --same: #8a95a6; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  --in: #5bb8f5; --in-new: #3fdc97; --out: #b48bff; --out-new: #ff80e5; --changed: #f1ab3e; --changed-bg: #392a12; --same: #8a95a6; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
   color-scheme: dark;
 }
 html { height: 100%; box-sizing: border-box; }
@@ -110,6 +111,53 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
 [hidden] { display: none !important; }
 .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); padding: 24px; text-align: center; }
 @media (min-width: 900px) { .card { left: 16px; right: auto; width: 400px; bottom: 16px; max-height: calc(100% - 32px); } .pop { left: auto; right: 16px; transform: none; bottom: 72px; } }
+#overlay.small .badge:not(.close){width:16px;height:16px;margin:-8px 0 0 -8px;font-size:10px;border-width:1px}#overlay.small .badge:not(.close)::after{content:'';position:absolute;inset:-10px}
+.key { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: max-content; display: grid; gap: 5px 18px; padding: 8px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; z-index: 4; }
+.key[hidden] { display: none; }
+.key.tall { max-width: calc(100% - 24px); } .key.tall span { grid-column: 1 !important; overflow: hidden; text-overflow: ellipsis; }
+.key i { display: inline-block; width: 22px; height: 3px; border-radius: 2px; margin-right: 7px; vertical-align: middle; } .key i.new { height: 4px; }
+
+/* Interfaces */
+.ifs { display: grid; gap: 6px; }
+.ifr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: center; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 10px; min-height: 44px; cursor: pointer; }
+.ifr .st { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; font: 600 12px var(--font-mono); border: 1.5px solid; grid-row: span 2; }
+.st.added { color: var(--added); background: var(--added-bg); } .st.changed { color: var(--changed); background: var(--changed-bg); }
+.ifr b { font-weight: 600; } .ifr code { grid-column: 2; font: 11.5px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.ifr .ar { grid-column: 3; grid-row: 1 / span 2; color: var(--muted); }
+.ifr[aria-expanded="true"] .ar { transform: rotate(90deg); }
+.ifb { display: grid; gap: 8px; min-width: 0; }
+.ifr + .ifb { padding: 2px 0 8px; }
+.code { margin: 0; background: var(--surface-2); border-radius: 10px; padding: 8px 0; font: 11.5px/1.55 var(--font-mono); overflow-wrap: anywhere; min-width: 0; }
+.code div { white-space: pre-wrap; padding: 0 10px 0 22px; position: relative; }
+.code div::before { content: attr(data-s); position: absolute; left: 8px; font-weight: 600; }
+.code .a { background: var(--added-bg); } .code .a::before { color: var(--added); }
+.code .d { background: var(--removed-bg); } .code .d::before { color: var(--removed); }
+.code .c { color: var(--muted); } .code .doc { font: 12.5px/1.45 var(--font-body); padding-top: 3px; }
+.who { font-size: 13px; color: var(--muted); } .who b { color: var(--fg); font-weight: 600; }
+.link { border: 0; background: none; color: var(--accent); padding: 6px 0; cursor: pointer; font-weight: 500; text-align: left; justify-self: start; }
+.offer { font-size: 13px; padding: 4px 0; border-top: 1px solid var(--line); } .offer code { font: 500 12px var(--font-mono); overflow-wrap: anywhere; } .offer span { display: block; color: var(--muted); font-size: 12px; }
+.sheet { position: absolute; inset: 0; background: var(--bg); z-index: 8; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.sheet .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.sheet .bar h2 { margin: 0; font-size: 16px; flex: 1; }
+.sheet .bar .x { border: 0; background: var(--surface-2); width: 40px; height: 40px; border-radius: 50%; cursor: pointer; }
+.sheet .body { overflow: auto; padding: 4px 12px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.sheet .in { max-width: 1120px; margin: 0 auto; }
+.one { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-top: 6px; min-width: 0; }
+.heads { display: none; } .grp { font-size: 15px; margin: 18px 2px 0; } .grp + .who { margin: 0 2px 8px; }
+.sum { display: grid; gap: 0; width: 100%; text-align: left; border: 0; background: none; padding: 8px 12px; cursor: pointer; border-radius: 12px; }
+.nm { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: center; } .nm b { font-weight: 600; font-size: 15px; } .nm .ar { color: var(--muted); } .sum[aria-expanded="true"] .ar { transform: rotate(90deg); }
+.nm .st { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; font: 600 12px var(--font-mono); border: 1.5px solid; }
+.at { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin-bottom: 2px; } .at code, .call > code { font: 12px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; } .at .chip { padding: 0 7px; font-size: 11.5px; } .at .plus { font-size: 12px; color: var(--accent); font-weight: 500; }
+.io { display: grid; grid-template-columns: 54px minmax(0, 1fr); font-size: 13px; line-height: 1.35; } .io i { font-style: normal; color: var(--muted); }
+.call { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 2px; } .call > code { color: var(--fg); font-weight: 500; }
+.open { padding: 4px 12px 14px; display: grid; gap: 12px; } .open p { margin: 0; } .open .txt { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.zoom { background: var(--bg); border-radius: 10px; display: grid; place-items: center; padding: 6px; min-width: 0; align-self: start; }
+.zoom svg { width: 100%; height: auto; max-width: 420px; font-family: var(--font-body); }
+@media (min-width: 900px) {
+  .heads, .sum { display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)); gap: 4px 18px; } .heads { padding: 14px 13px 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .sum .io { display: block; } .sum .io i { display: none; } .sum .c3:nth-child(2) { grid-column: 3; } .sum .c4 { grid-column: 4; }
+  .open { grid-template-columns: minmax(0, 1fr) 400px; } .open .zoom { grid-column: 2; grid-row: 1; } .open .txt { grid-column: 1; grid-row: 1; }
+}
 </style>
 
 <div id="app">
@@ -162,6 +210,32 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   }
   // Tier labels: the agent's arrangement of a level into named rows (review.tiers).
   for (const scope in review.tiers || {}) (review.tiers[scope] || []).forEach((t, i) => { const id = 'tier:' + scope + ':' + i; N[id] = { id, kind: 'tier', label: t.label, parent: scope, children: [], status: 'unchanged' }; });
+  // review.map lays the main map out as areas that are always open: whatever a frame holds is on
+  // the main map itself, so nothing has to be opened to see it. An area is a real folder (its card
+  // still works) or a group that exists only here.
+  const AREA = {}; // node id -> the innermost framed area it is in
+  const FRAMES = new Set(), REST = {};
+  const QUIET = new Set(review.map.quiet || []); // files that wire everything: their arrows show when tapped
+  const treeKids = (t) => typeof t === 'string' ? [] : t.row || t.col || (t.body ? [t.body] : []);
+  {
+    const seen = new Set();
+    const walk = (t, frame) => {
+      if (typeof t === 'string') { seen.add(t); if (frame) AREA[t] = frame; return; }
+      if (t.area) {
+        if (!N[t.area]) N[t.area] = { id: t.area, kind: 'area', parent: null, children: [], status: 'unchanged' };
+        N[t.area].areaLabel = t.label;
+        if (!t.plain) { FRAMES.add(t.area); frame = t.area; }
+        const id = 'tier:' + t.area; N[id] = { id, kind: 'tier', label: t.label, parent: 'system', children: [], status: 'unchanged' };
+      }
+      treeKids(t).forEach((x) => walk(x, frame));
+    };
+    walk(review.map.portrait, null); walk(review.map.landscape, null);
+    const flat = (id) => FRAMES.has(id) ? N[id].children.flatMap(flat) : [id];
+    N.system.children = N.system.children.flatMap(flat);
+    for (const id of N.system.children) N[id].parent = 'system';
+    for (const id of FRAMES) N[id].frame = true;
+  }
+  const isFrame = (id) => !!(N[id] && N[id].frame);
   // A workflow is a call tree; the walk-through is its calls and, as the stack unwinds, their returns.
   for (const sq of review.sequences || []) {
     const ev = [];
@@ -181,7 +255,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   const pathTo = (id) => pathCache[id] || (pathCache[id] = (() => { const p = []; let n = N[id]; while (n) { p.unshift(n.id); n = N[n.parent]; } return p; })());
   const testCache = {};
   const testOnly = (id) => id in testCache ? testCache[id] : (testCache[id] = (() => { const n = N[id]; if (n.kind === 'file') return !!n.test; if (n.kind === 'external') return false; if (n.tests) return true; return n.children.length > 0 && n.children.every(testOnly); })());
-  const hasKids = (id) => N[id].kind !== 'external' && N[id].kind !== 'file' && kidsOf(id).length > 0;
+  const hasKids = (id) => !isFrame(id) && N[id].kind !== 'external' && N[id].kind !== 'file' && kidsOf(id).length > 0;
 
   const prefs = { tests: false, unchanged: true, types: true };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem('arch-review-v2') || '{}')); } catch (_) {}
@@ -217,11 +291,13 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   }
   const nodeLabel = (n) => n.kind === 'tier' ? n.label.toUpperCase() : (state.mode === 'diff' ? sym(n.status) : '') + n.label;
   // Narrow nodes whose names wrap, so a level fits a phone screen.
+  const ink = document.createElement('canvas').getContext('2d');
+  const textW = (t) => { ink.font = '600 9.5px ' + getComputedStyle(document.body).fontFamily; return ink.measureText(t).width; };
   const sizeCache = new Map();
   const sizeOf = (id) => {
     const key = id + state.mode; if (sizeCache.has(key)) return sizeCache.get(key);
     const n = N[id]; const name = nodeLabel(n), m = meta(n);
-    if (n.kind === 'tier') { const out = { w: name.length * 6.6 + 6, h: 14 }; sizeCache.set(key, out); return out; }
+    if (n.kind === 'tier') { const out = { w: textW(name), h: 14 }; sizeCache.set(key, out); return out; }
     const word = Math.max(...name.split(' ').map((t) => t.length)); // never break inside a word
     const w = Math.max(78, Math.min(176, 18 + Math.max(Math.min(name.length, 17), word, m.length) * 6.4));
     const per = Math.max(6, Math.floor((w - 14) / 6.4));
@@ -250,7 +326,8 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     const W = Math.max(300, stage.clientWidth - 40), H = Math.max(300, stage.clientHeight - 110);
     const fit = (L) => Math.min(W / Math.max(1, L.w), H / Math.max(1, L.h));
     let out;
-    if ((review.tiers || {})[scope]) out = layoutTiers(scope, W, H);
+    if (scope === 'system') out = layoutMap();
+    else if ((review.tiers || {})[scope]) out = layoutTiers(scope, W, H);
     else { const a = layoutDir(scope, 'TB'), b = layoutDir(scope, 'LR'); out = fit(b) > fit(a) * 1.05 ? b : a; }
     levelCache.set(key, out);
     return out;
@@ -290,6 +367,41 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       x += Math.max(total, ls.w) + 34;
     }
     return center(pos);
+  }
+  // The main map: rows and columns of areas, from review.map. Sibling areas in a column share a width.
+  function layoutMap() {
+    const G = 12, AG = 26, FP = 10, LBL = 18;
+    const kids = new Set(kidsOf('system'));
+    const tree = review.map[portrait() ? 'portrait' : 'landscape'];
+    const measure = (t) => {
+      if (typeof t === 'string') { if (!kids.has(t)) return null; const s = sizeOf(t); return { t, w: s.w, h: s.h, leaf: true }; }
+      if (t.area) {
+        const b = measure(t.body); if (!b) return null;
+        const pad = t.plain ? 0 : FP, lw = sizeOf('tier:' + t.area).w;
+        return { t, b, pad, w: Math.max(b.w, lw) + 2 * pad, h: b.h + LBL + 2 * pad, area: true };
+      }
+      const items = treeKids(t).map(measure).filter(Boolean); if (!items.length) return null;
+      const g = items.some((x) => !x.leaf && (x.area || x.big)) ? AG : G, big = g === AG, sum = (k) => items.reduce((a, x) => a + x[k], 0) + g * (items.length - 1), max = (k) => Math.max(...items.map((x) => x[k]));
+      return t.row ? { t, items, g, big, w: sum('w'), h: max('h') } : { t, items, g, big, w: max('w'), h: sum('h') };
+    };
+    const pos = {}, frames = {};
+    // x, y: the top left corner of the space given; w, h: how much of it there is.
+    const place = (m, x, y, w, h) => {
+      if (m.leaf) { pos[m.t] = { x: x + w / 2, y: y + h / 2 }; return; }
+      if (m.area) {
+        if (!m.t.plain) frames[m.t.area] = { x1: x, y1: y, x2: x + w, y2: y + h };
+        const ls = sizeOf('tier:' + m.t.area); pos['tier:' + m.t.area] = { x: x + m.pad + ls.w / 2, y: y + m.pad + ls.h / 2 - 2 };
+        place(m.b, x + m.pad, y + m.pad + LBL, w - 2 * m.pad, m.b.h); return;
+      }
+      if (m.t.row) { const extra = m.items.length === 1 ? 0 : Math.max(0, (w - m.w) / 2); let xx = x + extra; for (const i of m.items) { const iw = m.items.length === 1 ? w : i.w; place(i, xx, y + (i.leaf ? (m.h - i.h) / 2 : 0), iw, i.h); xx += i.w + m.g; } return; }
+      let yy = y; for (const i of m.items) { const iw = i.area && i.t.plain ? i.w : w; place(i, x + (w - iw) / 2, yy, iw, i.h); yy += i.h + m.g; }
+    };
+    const m = measure(tree); if (!m) return { pos, frames, w: 1, h: 1 };
+    place(m, -m.w / 2, -m.h / 2, m.w, m.h);
+    // Anything the map doesn't name goes in a row underneath, so nothing is ever left out.
+    const left = [...kids].filter((id) => !pos[id]); let x = -m.w / 2, y = m.h / 2 + AG;
+    for (const id of left) { const s = sizeOf(id); if (x + s.w > m.w / 2) { x = -m.w / 2; y += s.h + G; } pos[id] = { x: x + s.w / 2, y: y + s.h / 2 }; x += s.w + G; }
+    return { pos, frames, w: m.w, h: m.h };
   }
   function center(pos) {
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
@@ -332,27 +444,32 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     const pos = {}; const groups = {};
     const top = layoutLevel('system');
     for (const k in top.pos) pos[k] = { ...top.pos[k] };
+    const frames = {}; for (const k in top.frames || {}) frames[k] = { ...top.frames[k] };
     for (const X of stack) {
       if (!pos[X]) break;
       const L = layoutLevel(X); const s = sizeOf(X); const c = pos[X];
       const W = L.w + 2 * PAD, H = L.h + 2 * PAD + HEAD;
       const dx = Math.max(0, (W - s.w) / 2), dy = Math.max(0, (H - s.h) / 2);
       for (const k in pos) { if (k === X) continue; const p = pos[k]; p.x += Math.sign(p.x - c.x) * dx; p.y += Math.sign(p.y - c.y) * dy; }
+      // A frame's edges move as its contents do, so it always still holds them.
+      for (const k in frames) { const f = frames[k]; f.x1 += Math.sign(f.x1 - c.x) * dx; f.x2 += Math.sign(f.x2 - c.x) * dx; f.y1 += Math.sign(f.y1 - c.y) * dy; f.y2 += Math.sign(f.y2 - c.y) * dy; }
       delete pos[X];
       groups[X] = { x: c.x, y: c.y, w: W, h: H };
       for (const k in L.pos) pos[k] = { x: c.x + L.pos[k].x, y: c.y + L.pos[k].y + HEAD / 2 };
     }
-    return { pos, groups };
+    for (const k in frames) { const f = frames[k], l = 'tier:' + k, s = sizeOf(l); pos[l] = { x: f.x1 + 12 + s.w / 2, y: f.y1 + 10 + s.h / 2 }; }
+    return { pos, groups, frames };
   }
 
   // ---------- Diagram ----------
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   function styles() {
-    const C = { bg: css('--bg'), surface: css('--surface'), group: css('--group'), fg: css('--fg'), muted: css('--muted'), line: css('--line'), accent: css('--accent'), added: css('--added'), addedBg: css('--added-bg'), removed: css('--removed'), removedBg: css('--removed-bg'), changed: css('--changed'), changedBg: css('--changed-bg'), same: css('--same') };
+    const C = { in: css('--in'), inNew: css('--in-new'), out: css('--out'), outNew: css('--out-new'), bg: css('--bg'), surface: css('--surface'), group: css('--group'), fg: css('--fg'), muted: css('--muted'), line: css('--line'), accent: css('--accent'), added: css('--added'), addedBg: css('--added-bg'), removed: css('--removed'), removedBg: css('--removed-bg'), changed: css('--changed'), changedBg: css('--changed-bg'), same: css('--same') };
     const font = getComputedStyle(document.body).fontFamily;
     return [
       { selector: 'node', style: { shape: 'round-rectangle', width: 'data(w)', height: 'data(h)', 'background-color': C.surface, 'border-width': 1.5, 'border-color': C.line, label: 'data(label)', 'text-wrap': 'wrap', 'text-max-width': 'data(w)', 'font-family': font, 'font-size': 11.5, 'font-weight': 500, color: C.fg, 'text-valign': 'center', 'text-halign': 'center', 'line-height': 1.3 } },
       { selector: 'node.external', style: { shape: 'barrel' } },
+      { selector: 'node.frame', style: { 'z-compound-depth': 'bottom', 'z-index': 'data(z)', 'background-color': C.group, 'background-opacity': 0.55, 'border-width': 1.2, 'border-color': C.line, label: '', events: 'no', shape: 'round-rectangle' } },
       { selector: 'node.tier', style: { 'background-opacity': 0, 'border-width': 0, color: C.muted, 'font-size': 9.5, 'font-weight': 600, 'text-wrap': 'none', events: 'no', 'text-halign': 'center' } },
       { selector: 'node.added', style: { 'background-color': C.addedBg, 'border-color': C.added } },
       { selector: 'node.removed', style: { 'background-color': C.removedBg, 'border-color': C.removed, 'border-style': 'dashed' } },
@@ -362,16 +479,23 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       { selector: 'node:parent.added', style: { 'background-color': C.group } },
       { selector: 'node:parent.changed', style: { 'background-color': C.group } },
       { selector: 'node:parent.removed', style: { 'background-color': C.group } },
-      { selector: 'node:selected', style: { 'border-color': C.accent, 'border-width': 3, 'overlay-opacity': 0 } },
+      { selector: 'node:selected', style: { 'border-color': C.fg, 'border-width': 3, 'overlay-opacity': 0 } },
       { selector: 'node.lit', style: { 'border-color': C.accent, 'border-width': 3.5, 'border-style': 'solid' } },
       { selector: 'edge', style: { width: 1.1, 'line-color': C.same, 'target-arrow-color': C.same, 'target-arrow-shape': 'triangle', 'arrow-scale': 0.7, 'curve-style': 'bezier', opacity: 0.35 } },
       { selector: 'edge.added', style: { 'line-color': C.added, 'target-arrow-color': C.added, width: 2, opacity: 0.9 } },
       { selector: 'edge.removed', style: { 'line-color': C.removed, 'target-arrow-color': C.removed, width: 2, 'line-style': 'dashed', opacity: 0.9 } },
       { selector: 'edge.far', style: { opacity: 0.12 } },
+      { selector: 'edge.area', style: { width: 3, opacity: 0.55, 'arrow-scale': 1 } },
       { selector: 'edge.typeonly', style: { 'line-style': 'dotted' } },
       { selector: 'edge.runtime', style: { width: 2.6, label: 'data(label)', 'font-family': font, 'font-size': 9.5, color: C.muted, 'text-background-color': C.bg, 'text-background-opacity': 1, 'text-background-padding': 2 } },
       { selector: 'edge.neutral', style: { 'line-color': C.same, 'target-arrow-color': C.same, width: 1.3, opacity: 0.6 } },
       { selector: 'edge.runtime.unchanged', style: { opacity: 0.6 } },
+      { selector: 'edge.mine', style: { width: 2.4, opacity: 1, 'z-index': 20 } },
+      { selector: 'edge.mine.in', style: { 'line-color': C.in, 'target-arrow-color': C.in } },
+      { selector: 'edge.mine.out', style: { 'line-color': C.out, 'target-arrow-color': C.out } },
+      { selector: 'edge.mine.in.added', style: { 'line-color': C.inNew, 'target-arrow-color': C.inNew, width: 3.4, 'z-index': 30 } },
+      { selector: 'edge.mine.out.added', style: { 'line-color': C.outNew, 'target-arrow-color': C.outNew, width: 3.4, 'z-index': 30 } },
+      { selector: 'edge.quiet', style: { opacity: 0.1 } },
       { selector: '.dim', style: { opacity: 0.18 } },
       { selector: '.trail', style: { opacity: 0.55 } },
       { selector: 'edge.step', style: { 'line-color': C.accent, 'target-arrow-color': C.accent, width: 3.5, 'line-style': 'solid', 'arrow-scale': 1.1, 'z-index': 999, opacity: 1, label: 'data(label)', 'font-family': css('--font-mono') || 'monospace', 'font-size': 10, color: C.accent, 'text-background-color': C.bg, 'text-background-opacity': 1, 'text-background-padding': 3, 'text-background-shape': 'round-rectangle' } },
@@ -398,6 +522,11 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   };
   function frontierOf(id) { const p = pathTo(id); for (let i = p.length - 1; i >= 0; i--) if (cy.getElementById(p[i]).nonempty()) return p[i]; return null; }
 
+  const topOf = (id) => pathTo(id)[1];
+  function redrawEdges() { cy.edges().not('#step').remove(); cy.add(edgesFor()); if (state.seq || state.lit.length) paintStep(); }
+  const within = (id, box) => pathTo(id).includes(box);
+  // Which way an arrow goes, as seen from the clicked box.
+  const side = (to) => within(to, state.selected) ? ' mine in' : ' mine out';
   function edgesFor() {
     const out = new Map();
     const leaf = (f) => { const p = pathTo(f); for (let i = p.length - 1; i > 0; i--) { const el = cy.getElementById(p[i]); if (el.nonempty()) return el.isParent() ? null : p[i]; } return null; };
@@ -411,22 +540,35 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
         r[side]++; r.t = r.t && !!e[2]; out.set(k, r);
       }
     }
-    const els = [];
+    const els = [], areas = new Map();
+    const sel = state.selected;
     for (const r of out.values()) {
       const st = r.before && !r.after ? 'removed' : !r.before && r.after ? 'added' : 'unchanged';
       if ((state.mode === 'before' && st === 'added') || (state.mode === 'after' && st === 'removed')) continue;
       const focus = state.stack[state.stack.length - 1];
       const inFocus = (x) => !focus || pathTo(x).includes(focus);
-      els.push({ group: 'edges', data: { id: 'i:' + r.a + '>' + r.b, source: r.a, target: r.b }, classes: (state.mode === 'diff' ? st : 'neutral') + (r.t ? ' typeonly' : '') + (inFocus(r.a) || inFocus(r.b) ? '' : ' far') });
+      // On the main map, one arrow between two areas stands for the many between what they hold.
+      // Click a part to see its own.
+      const mine = sel && within(r.a, sel) !== within(r.b, sel);
+      if (!mine && (st === 'unchanged' || state.mode !== 'diff') && !(focus && (inFocus(r.a) || inFocus(r.b)))) {
+        const x = AREA[topOf(r.a)], y = AREA[topOf(r.b)];
+        if (x !== y || !x) { if (x && y && !QUIET.has(topOf(r.a))) areas.set(x + '>' + y, [x, y]); continue; }
+      }
+      els.push({ group: 'edges', data: { id: 'i:' + r.a + '>' + r.b, source: r.a, target: r.b }, classes: (state.mode === 'diff' ? st : 'neutral') + (r.t ? ' typeonly' : '') + (inFocus(r.a) || inFocus(r.b) ? '' : ' far') + (mine ? side(r.b) : '') });
     }
+    // Layers: an arrow that only skips over a layer already joined to both is left out.
+    for (const [x, y] of areas.values()) if (![...areas.values()].some(([p, q]) => p === x && q !== y && areas.has(q + '>' + y) && !areas.has(y + '>' + q)) && cy.getElementById(x).nonempty() && cy.getElementById(y).nonempty()) els.push({ group: 'edges', data: { id: 'z:' + x + '>' + y, source: x, target: y }, classes: 'area' + (x === sel || y === sel ? side(y) : '') });
     for (const r of review.runtime || []) {
       if (cy.getElementById(r.from).empty() || cy.getElementById(r.to).empty()) continue;
       if ((state.mode === 'before' && r.status === 'added') || (state.mode === 'after' && r.status === 'removed')) continue;
-      els.push({ group: 'edges', data: { id: 'r:' + r.from + '>' + r.to, source: r.from, target: r.to, label: r.label }, classes: 'runtime ' + (state.mode === 'diff' ? (r.status === 'changed' ? 'unchanged' : r.status) : 'neutral') });
+      els.push({ group: 'edges', data: { id: 'r:' + r.from + '>' + r.to, source: r.from, target: r.to, label: r.label }, classes: 'runtime ' + (state.mode === 'diff' ? (r.status === 'changed' ? 'unchanged' : r.status) : 'neutral') + (sel && within(r.from, sel) !== within(r.to, sel) ? side(r.to) : '') });
     }
+    if (els.some((e) => / mine/.test(e.classes))) for (const e of els) if (!/ mine/.test(e.classes)) e.classes += ' quiet';
     return els;
   }
 
+  let lastFrames = {};
+  const AREA_DEPTH = (id) => { let d = 0, n = N[id]; while (n && n.parent) { d++; n = N[n.parent]; } return n && n.id === 'system' ? d : 5; };
   let busy = Promise.resolve();
   function apply(stack, opts = {}) {
     // A failed layout must not wedge every later tap: recover, and say what went wrong.
@@ -441,8 +583,8 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     levelCache.clear(); sizeCache.clear();
     stack = stack.filter((id, i) => eligible(id) && hasKids(id) && (i === 0 ? N[id].parent === 'system' : N[id].parent === stack[i - 1]));
     state.stack = stack;
-    const { pos, groups } = computeLayout(stack);
-    const want = new Set([...Object.keys(pos), ...Object.keys(groups)]);
+    const { pos, groups, frames } = computeLayout(stack);
+    const want = new Set([...Object.keys(pos), ...Object.keys(groups), ...Object.keys(frames)]);
     const parentOf = (id) => { const p = N[id].parent; return groups[p] ? p : undefined; };
     // Nodes leaving: slide into the node that now stands for them, fade, then go.
     const leaving = cy.nodes().filter((n) => !want.has(n.id()));
@@ -453,6 +595,11 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       anims.push(n.animation({ position: { x: to.x, y: to.y }, style: { opacity: 0 }, duration: DUR, easing: 'ease-in-out-cubic' }).play().promise());
     });
     cy.edges().remove();
+    for (const id in frames) {
+      const f = frames[id], w = f.x2 - f.x1, h = f.y2 - f.y1, at = { x: (f.x1 + f.x2) / 2, y: (f.y1 + f.y2) / 2 }, el = cy.getElementById(id);
+      if (el.empty()) cy.add({ group: 'nodes', data: { id, w, h, z: AREA_DEPTH(id) }, position: at, classes: 'frame' });
+      else anims.push(el.animation({ position: at, style: { width: w, height: h }, duration: DUR, easing: 'ease-in-out-cubic' }).play().promise());
+    }
     // Groups: make sure every expanded node exists (it was a leaf a moment ago).
     for (const id of stack) {
       const el = cy.getElementById(id);
@@ -478,9 +625,11 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       }
     }
     for (const id of stack) cy.getElementById(id).classes(nodeClasses(id));
-    if (focus || fit) viewport(focus ? groups[focus] : null, pos, groups);
+    lastFrames = frames;
+    if (focus || fit) viewport(focus ? groups[focus] : null, pos, groups, frames);
     await Promise.all(anims);
     leaving.remove();
+    for (const id in frames) { const f = frames[id], e = cy.getElementById(id); e.data({ w: f.x2 - f.x1, h: f.y2 - f.y1 }); e.position({ x: (f.x1 + f.x2) / 2, y: (f.y1 + f.y2) / 2 }); e.removeStyle('width height'); }
     cy.nodes().removeStyle('opacity'); // hand opacity back to the stylesheet, so dimming works
     cy.add(edgesFor());
     for (const id in pos) { const el = cy.getElementById(id); if (!el.isParent()) el.position(pos[id]); }
@@ -492,11 +641,12 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   }
 
   // Keep the expanded node on screen without moving the view more than needed.
-  function viewport(box, pos, groups) {
+  function viewport(box, pos, groups, frames = {}) {
     const W = cy.width(), H = cy.height(), m = 20, bottomUi = 70;
     if (!box) {
       let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
       for (const id in pos) { const s = sizeOf(id); x1 = Math.min(x1, pos[id].x - s.w / 2); x2 = Math.max(x2, pos[id].x + s.w / 2); y1 = Math.min(y1, pos[id].y - s.h / 2); y2 = Math.max(y2, pos[id].y + s.h / 2); }
+      for (const id in frames) { const f = frames[id]; x1 = Math.min(x1, f.x1); x2 = Math.max(x2, f.x2); y1 = Math.min(y1, f.y1); y2 = Math.max(y2, f.y2); }
       for (const id in groups) { const g = groups[id]; x1 = Math.min(x1, g.x - g.w / 2); x2 = Math.max(x2, g.x + g.w / 2); y1 = Math.min(y1, g.y - g.h / 2); y2 = Math.max(y2, g.y + g.h / 2); }
       box = { x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1 };
       const z = Math.min(1.3, (W - 2 * m) / box.w, (H - 2 * m - bottomUi) / box.h);
@@ -527,7 +677,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     if (i < 0) return;
     closeMenus(false);
     state.selected = id;
-    apply(state.stack.slice(0, i)).then(() => showCard(id));
+    hideCard(); apply(state.stack.slice(0, i));
   }
 
   // ---------- Badges: (i) on every change, × on every open group ----------
@@ -541,7 +691,25 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     b.className = 'badge ' + cls; b.textContent = text; b.setAttribute('aria-label', label); b.onclick = (ev) => { ev.stopPropagation(); onClick(); };
     return b;
   }
+  const key = document.createElement('div'); key.className = 'key'; key.hidden = true; stage.append(key);
+  let keyFor = '';
+  function drawKey() {
+    const id = state.selected, on = id && !card && !state.menu && !state.seq;
+    const name = on ? (N[id].areaLabel || N[id].label).replace(/\/$/, '') : '';
+    const kinds = !on ? [] : [['in', '.in', false, 'uses ' + name], ['out', '.out', false, name + ' uses'], ['in-new', '.in', true, 'new: uses ' + name], ['out-new', '.out', true, 'new: ' + name + ' uses']]
+      .filter(([, cls, isNew]) => cy.edges('.mine' + cls).some((e) => e.hasClass('added') === isNew));
+    const now = kinds.map((x) => x[0]).join() + name + stage.clientWidth;
+    if (now === keyFor) return;
+    keyFor = now; key.textContent = ''; key.hidden = !kinds.length; key.classList.remove('tall');
+    for (const [k, cls, isNew, text] of kinds) {
+      const e = document.createElement('span'), i = document.createElement('i'); i.style.background = 'var(--' + k + ')'; if (isNew) i.className = 'new';
+      e.style.gridColumn = cls === '.in' || !kinds.some((x) => x[1] === '.in') ? 1 : 2; e.append(i, text); key.append(e);
+    }
+    if (key.offsetWidth > stage.clientWidth - 24) key.classList.add('tall');
+  }
   function drawBadges() {
+    drawKey();
+    overlay.classList.toggle('small', cy.zoom() < 1.05);
     const used = new Set();
     const W = cy.width(), H = cy.height();
     cy.nodes().forEach((n) => {
@@ -550,15 +718,20 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       if (!node || node.kind === 'tier') return;
       const bb = n.renderedBoundingBox({ includeLabels: false, includeOverlays: false });
       if (bb.x2 < 0 || bb.y2 < 0 || bb.x1 > W || bb.y1 > H) return;
-      const group = n.isParent();
-      if (group) {
-        const top = bb.y1 + 2;
-        const b = badge('x:' + id, 'close', '×', 'Collapse ' + node.label, () => collapse(id));
-        b.style.left = (bb.x2 - 4) + 'px'; b.style.top = top + 'px'; used.add('x:' + id);
-        const i = badge('i:' + id, state.mode === 'diff' ? node.status : '', 'i', 'About ' + node.label, () => select(id)); i.style.left = (bb.x2 - 32) + 'px'; i.style.top = top + 'px'; used.add('i:' + id);
+      if (isFrame(id)) {
+        if (!node.stats) return; // a group that exists only on this map has nothing to say
+        const i = badge('i:' + id, state.mode === 'diff' ? node.status : '', 'i', 'About ' + node.areaLabel, () => select(id)); i.style.left = (bb.x2 - 14) + 'px'; i.style.top = (bb.y1 + 14) + 'px'; used.add('i:' + id);
         return;
       }
-      if (bb.w < 40) return;
+      const group = n.isParent();
+      if (group) {
+        const top = Math.max(16, bb.y1 + 2), right = Math.min(W - 14, bb.x2 - 4); // in view, however big the box
+        const b = badge('x:' + id, 'close', '×', 'Collapse ' + node.label, () => collapse(id));
+        b.style.left = right + 'px'; b.style.top = top + 'px'; used.add('x:' + id);
+        const i = badge('i:' + id, state.mode === 'diff' ? node.status : '', 'i', 'About ' + node.label, () => select(id)); i.style.left = (right - 28) + 'px'; i.style.top = top + 'px'; used.add('i:' + id);
+        return;
+      }
+      if (cy.zoom() < 0.85 && id !== state.selected) return; // too small for a button beside its name: zoom in, or tap it
       const i = badge('i:' + id, state.mode === 'diff' ? node.status : '', 'i', 'About ' + node.label, () => select(id));
       i.style.left = (bb.x2 - 3) + 'px'; i.style.top = (bb.y1 + 3) + 'px'; used.add('i:' + id);
     });
@@ -568,17 +741,19 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   // ---------- Taps ----------
   cy.on('tap', 'node', (ev) => {
     const id = ev.target.id();
-    if (ev.target.isParent()) return select(id);
-    if (hasKids(id)) expand(id); else select(id);
+    if (state.selected !== id) return pick(id);
+    if (!ev.target.isParent() && hasKids(id)) expand(id); else select(id);
   });
-  cy.on('tap', (ev) => { if (ev.target === cy) { closeMenus(); if (state.selected) { state.selected = null; cy.nodes().unselect(); hideCard(); } if (state.lit.length && !state.seq) { state.lit = []; paintStep(); } } });
+  cy.on('tap', (ev) => { if (ev.target === cy) { closeMenus(); if (state.selected) { state.selected = null; cy.nodes().unselect(); redrawEdges(); hideCard(); } if (state.lit.length && !state.seq) { state.lit = []; paintStep(); } } });
 
   // ---------- Info card ----------
   let card = null;
-  function hideCard() { if (card) { card.remove(); card = null; } }
-  function select(id) { closeMenus(false); state.selected = id; cy.nodes().unselect(); cy.getElementById(id).select(); showCard(id); }
+  function hideCard() { if (card) { card.remove(); card = null; scheduleBadges(); } }
+  // Highlight a box and the arrows in and out of it, without its card.
+  function pick(id) { closeMenus(false); hideCard(); state.selected = id; cy.nodes().unselect(); cy.getElementById(id).select(); redrawEdges(); scheduleBadges(); }
+  function select(id) { closeMenus(false); state.selected = id; cy.nodes().unselect(); cy.getElementById(id).select(); redrawEdges(); showCard(id); }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function kindWord(n) { return n.kind === 'external' ? 'Outside' : n.kind === 'container' ? 'Part' : n.kind === 'file' ? (n.test ? 'Test file' : 'File') : (N[n.parent].kind === 'container' || n.parent === 'system') ? 'Module' : 'Folder'; }
+  function kindWord(n) { return n.frame ? 'Area' : n.kind === 'external' ? 'Outside' : n.kind === 'container' ? 'Part' : n.kind === 'file' ? (n.test ? 'Test file' : 'File') : (N[n.parent].kind === 'container' || n.parent === 'system') ? 'Module' : 'Folder'; }
   function showCard(id) {
     hideCard();
     const n = N[id];
@@ -589,7 +764,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     if (cy.getElementById(id).isParent()) { const b = el('button', 'btn', 'Collapse'); b.onclick = () => collapse(id); top.append(b); }
     else if (hasKids(id)) { const b = el('button', 'btn primary', 'Open ›'); b.onclick = () => expand(id); top.append(b); }
     else if (n.kind === 'file' && !(facts.proposal && n.status === 'added')) { const a = el('a', 'btn', 'Code'); a.href = 'https://github.com/' + facts.repo + '/blob/' + (n.status === 'removed' ? facts.base.sha : facts.head.sha) + '/' + facts.root + '/' + n.path; a.target = '_blank'; a.rel = 'noopener'; top.append(a); }
-    const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Close'); x.onclick = () => { state.selected = null; cy.nodes().unselect(); hideCard(); };
+    const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Close'); x.onclick = () => { state.selected = null; cy.nodes().unselect(); redrawEdges(); hideCard(); };
     top.append(x); card.append(top, el('h3', '', n.label));
     if (n.path) card.append(el('p', 'path', facts.root + '/' + n.path));
     card.append(el('p', 'lbl', 'What it is'));
@@ -606,6 +781,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     card.append(el('p', 'lbl', n.status === 'unchanged' && !note ? WORDS.untouched : WORDS.what));
     if (note) { card.append(el('p', '', note.what)); if (note.why) card.append(el('p', 'why', note.why)); }
     else if (n.status !== 'unchanged') card.append(el('p', 'why', autoNote(n)));
+    if (review.interfaces) interfacesIn(id);
     if (n.kind !== 'external') {
       const f = el('div', 'facts');
       const add = (k, v) => { const s = el('span'); s.append(k + ' '); const b = el('b', '', v); s.append(b); f.append(s); };
@@ -624,7 +800,124 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
         card.append(r);
       }
     }
-    stage.append(card);
+    stage.append(card); scheduleBadges();
+  }
+  // ---------- Interfaces ----------
+  const IF = review.interfaces || { cards: [], offers: {}, groups: {} };
+  const plain = (id) => (N[id].areaLabel || N[id].label).replace(/\/$/, '');
+  // The layer a part is in, when that is not simply the whole program.
+  const areaName = (id) => { const f = AREA[id]; return f && f !== id && N[f].kind === 'dir' ? plain(f) : ''; };
+  // A use is new if the interface is, or if either end is, or if nothing joins the two today.
+  const joined = (list, a, b) => list.some((e) => within(e[0], a) && within(e[1], b));
+  const newUse = (c, from, to) => c.status === 'added' || N[from].status === 'added' || N[to].status === 'added' || (joined(facts.edges.after, from, to) && !joined(facts.edges.before, from, to));
+  const linksOf = (c) => [...c.users.map(([id, why]) => ({ id, why, dir: 'in', isNew: newUse(c, id, c.at) })), ...c.uses.map(([id, why]) => ({ id, why, dir: 'out', isNew: newUse(c, c.at, id) }))];
+  function codeOf(d) {
+    const p = el('div', 'code');
+    // A comment reads as one line of plain words, without its stars.
+    const lines = []; let doc = null;
+    for (const [s, text] of d.lines) {
+      const t = text.trim(), starts = t.startsWith('/**');
+      if (starts || doc) { const words = t.replace(/^\/\*\*\s?/, '').replace(/\s*\*\/$/, '').replace(/^\*\s?/, ''); if (starts || doc[0] !== s) { doc = [s, words, true]; lines.push(doc); } else doc[1] = (doc[1] + ' ' + words).trim(); if (/\*\/$/.test(t)) doc = null; }
+      else lines.push([s, text]);
+    }
+    for (const [s, text, isDoc] of lines) { const l = el('div', (s === '+' ? 'a' : s === '-' ? 'd' : '') + (isDoc ? ' c doc' : s === '.' ? ' c' : ''), text || ' '); if (s === '+' || s === '-') l.dataset.s = s === '-' ? '−' : '+'; p.append(l); }
+    return p;
+  }
+  // The first piece of code, and the rest behind a button, so that a screen shows one thing.
+  function codes(c) {
+    const box = el('div', 'ifb'); box.append(codeOf(c.code[0]));
+    if (c.code.length > 1) { const b = el('button', 'link', 'Show ' + c.code.slice(1).map((d) => d.name).join(', ')); b.onclick = () => { b.remove(); c.code.slice(1).forEach((d) => box.append(codeOf(d))); }; box.append(b); }
+    return box;
+  }
+  function whoLine(text, list) { const p = el('p', 'who', text + ' '); list.forEach(([id, why], i) => { if (i) p.append('; '); p.append(el('b', '', plain(id))); if (why) p.append(' (' + why + ')'); }); return p; }
+  function whos(c, box) { box.append(whoLine(c.kind === 'define' ? 'Defined by' : 'Used by', c.users)); if (c.uses.length) box.append(whoLine('Uses', c.uses)); }
+  function rowOf(c, where) {
+    const wrap = el('div', 'ifb'), b = el('button', 'ifr'); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+    b.append(el('span', 'st ' + c.status, c.status === 'added' ? '+' : '~'), el('b', '', c.title), el('span', 'ar', '›'), el('code', '', (where ? plain(c.at) + ': ' : '') + c.call));
+    let open = null;
+    b.onclick = () => { if (open) { open.remove(); open = null; } else { open = el('div', 'ifb'); open.append(el('p', '', c.what)); whos(c, open); open.append(codes(c)); wrap.append(open); } b.setAttribute('aria-expanded', String(!!open)); };
+    wrap.append(b); return wrap;
+  }
+  function interfacesIn(id) {
+    const own = IF.cards.filter((c) => c.at === id), used = IF.cards.filter((c) => c.at !== id && c.users.some((u) => u[0] === id)), today = IF.offers[id];
+    const list = (title, cards, where) => { if (!cards.length) return; card.append(el('p', 'lbl', title)); const box = el('div', 'ifs'); cards.forEach((c) => box.append(rowOf(c, where))); card.append(box); };
+    list('Interfaces it offers, new or changed', own, false);
+    list('New or changed interfaces it uses', used, true);
+    if (today && today.length) {
+      const n = today.reduce((x, g) => x + g.calls.length, 0), b = el('button', 'link', 'Everything it offers (' + n + ')');
+      b.onclick = () => { b.remove(); for (const g of today) { const box = el('div'); box.append(el('p', 'lbl', g.group)); for (const o of g.calls) { const r = el('div', 'offer'); r.append(el('code', '', o.name + (o.params == null ? '' : '(' + o.params + ')')), el('span', '', o.usedBy.length ? 'used by ' + o.usedBy.join(', ') : 'used by no other part')); box.append(r); } card.append(box); } };
+      card.append(b);
+    }
+  }
+  // The part of the map one interface is about: its box, what uses it above, what it uses below.
+  function zoomOf(c) {
+    const NS = 'http://www.w3.org/2000/svg', links = linksOf(c), up = links.filter((l) => l.dir === 'in'), down = links.filter((l) => l.dir === 'out');
+    const W = 360, most = Math.max(up.length, down.length), bw = Math.min(108, (W - 8 * (most - 1)) / most), per = 9, bh = 44, gapY = 60;
+    const svg = document.createElementNS(NS, 'svg');
+    const mk = (tag, at, text) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text != null) e.textContent = text; svg.append(e); return e; };
+    const rows = (l) => { const o = []; for (let i = 0; i < l.length; i += per) o.push(l.slice(i, i + per)); return o; };
+    const ru = rows(up), rd = rows(down), midY = 8 + ru.length * (bh + gapY), H = midY + 56 + rd.length * (bh + gapY) + 8;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', plain(c.at) + ': used by ' + up.map((l) => plain(l.id)).join(', ') + (down.length ? '; uses ' + down.map((l) => plain(l.id)).join(', ') : ''));
+    const wrap = (t, n) => { const out = ['']; for (const w of t.split(' ')) { if ((out[out.length - 1] + ' ' + w).trim().length > n) out.push(w); else out[out.length - 1] = (out[out.length - 1] + ' ' + w).trim(); } return out; };
+    const place = (n, i) => W / 2 + (i - (n - 1) / 2) * (bw + 8);
+    const box = (id, x, y, w, h, big) => {
+      const st = N[id].status, col = st === 'added' ? 'added' : st === 'changed' ? 'changed' : st === 'removed' ? 'removed' : null;
+      mk('rect', { x: x - w / 2, y, width: w, height: h, rx: 8, style: 'fill:' + (col ? 'var(--' + col + '-bg)' : 'var(--surface)') + ';stroke:' + (big ? 'var(--fg)' : col ? 'var(--' + col + ')' : 'var(--line)') + ';stroke-width:' + (big ? 2.5 : 1.5) });
+      const under = areaName(id), lab = plain(id);
+      mk('text', { x, y: y + h / 2 + (under ? -1 : 4), 'text-anchor': 'middle', style: 'fill:var(--fg);font-weight:600;font-size:' + (big ? 15 : bw < 80 ? 11 : 12.5) + 'px' }, lab);
+      if (under) mk('text', { x, y: y + h / 2 + 13, 'text-anchor': 'middle', style: 'fill:var(--muted);font-size:10px' }, 'in ' + under);
+    };
+    const arrow = (x1, y1, x2, y2, l) => {
+      const v = 'var(--' + l.dir + (l.isNew ? '-new' : '') + ')', a = Math.atan2(y2 - y1, x2 - x1), s = 8;
+      mk('line', { x1, y1, x2: x2 - Math.cos(a) * s, y2: y2 - Math.sin(a) * s, style: 'stroke:' + v + ';stroke-width:' + (l.isNew ? 3 : 2.2) });
+      mk('path', { d: `M${x2} ${y2}L${x2 - s * 1.5 * Math.cos(a - .42)} ${y2 - s * 1.5 * Math.sin(a - .42)}L${x2 - s * 1.5 * Math.cos(a + .42)} ${y2 - s * 1.5 * Math.sin(a + .42)}Z`, style: 'fill:' + v });
+    };
+    const note = (x, y, t) => { const ls = wrap(t, Math.floor(bw / 5.6)); ls.forEach((q, i) => mk('text', { x, y: y + (i - (ls.length - 1) / 2) * 11.5 + 3.5, 'text-anchor': 'middle', style: 'fill:var(--fg);font-size:10.5px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round' }, q)); };
+    const notes2 = [];
+    ru.forEach((r, k) => r.forEach((l, i) => { const x = place(r.length, i), y = 8 + k * (bh + gapY), tx = W / 2 + (x - W / 2) * .42; arrow(x, y + bh, tx, midY, l); if (l.why) notes2.push([x + (tx - x) * .32, y + bh + (gapY - 6) * .42, l.why]); box(l.id, x, y, bw, bh); }));
+    rd.forEach((r, k) => r.forEach((l, i) => { const x = place(r.length, i), y = midY + 56 + gapY + k * (bh + gapY), fx = W / 2 + (x - W / 2) * .42; arrow(fx, midY + 56, x, y, l); if (l.why) notes2.push([fx + (x - fx) * .55, midY + 56 + gapY * .42, l.why]); box(l.id, x, y, bw, bh); }));
+    box(c.at, W / 2, midY, 168, 56, true);
+    notes2.forEach((n) => note(...n));
+    return svg;
+  }
+  // What a call takes, does and returns; a shape that is not a call says what it holds.
+  function ioOf(x) {
+    const line = (k, v, cls) => { const s = el('span', 'io' + (cls ? ' ' + cls : '')); s.append(el('i', '', k), el('span', '', v)); return s; };
+    return x.io.map(([k, v], i) => line(k, v, 'c' + (i + 5 - x.io.length)));
+  }
+  let sheet = null;
+  function closeSheet() { if (sheet) { sheet.remove(); sheet = null; } }
+  function openSheet() {
+    closeMenus(); hideCard(); closeSheet();
+    sheet = el('section', 'sheet'); sheet.setAttribute('aria-label', 'Interfaces');
+    const bar = el('div', 'bar'), x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Close interfaces'); x.onclick = closeSheet;
+    bar.append(el('h2', '', IF.cards.length + ' new or changed interfaces'), x);
+    const body = el('div', 'body'), inn = el('div', 'in'); body.append(inn); sheet.append(bar, body);
+    // Closed, a row says what its first call takes, does and returns. Open, it adds the rest, its part of the map and the code.
+    let group = null;
+    for (const c of IF.cards) {
+      if ((c.kind || 'use') !== group) {
+        group = c.kind || 'use'; const def = group === 'define';
+        inn.append(el('h3', 'grp', IF.groups[group][0]), el('p', 'who', IF.groups[group][1]));
+        const head = el('div', 'heads'); for (const t of def ? ['Interface', 'Who defines it', 'What they say', 'When it is used'] : ['Interface', 'Takes', 'Does', 'Returns or holds']) head.append(el('span', '', t)); head.setAttribute('aria-hidden', 'true'); inn.append(head);
+      }
+      const one = el('article', 'one'), b = el('button', 'sum'), first = c.calls[0], rest = c.calls.slice(1); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+      const name = el('span', 'nm'); name.append(el('span', 'st ' + c.status, c.status === 'added' ? '+' : '~'), el('b', '', c.title), el('span', 'ar', '›'));
+      const at = el('span', 'at'); at.append(el('span', 'chip', plain(c.at)), el('code', '', first.n)); if (rest.length) at.append(el('span', 'plus', '+' + rest.length + ' more')); name.append(at);
+      b.append(name, ...ioOf(first)); one.append(b);
+      let open = null;
+      b.onclick = () => {
+        if (open) { open.remove(); open = null; } else {
+          open = el('div', 'open'); const z = el('div', 'zoom'), t = el('div', 'txt'); z.append(zoomOf(c)); t.append(el('p', '', c.what));
+          for (const x of rest) { const d = el('div', 'call'); d.append(el('code', '', x.n), ...ioOf(x)); t.append(d); }
+          t.append(codes(c)); open.append(z, t); one.append(open);
+        }
+        b.setAttribute('aria-expanded', String(!!open));
+      };
+      inn.append(one);
+    }
+    stage.append(sheet);
   }
   const k = (x) => x >= 1000 ? (x / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(x);
   function autoNote(n) {
@@ -651,6 +944,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
 
   // ---------- Dock, menus and player ----------
   const icon = {
+    ifaces: '<svg viewBox="0 0 24 24"><path d="M8 4c-3 0-2 4-2 5s-1 3-3 3c2 0 3 2 3 3s-1 5 2 5M16 4c3 0 2 4 2 5s1 3 3 3c-2 0-3 2-3 3s1 5-2 5"/></svg>',
     flows: '<svg viewBox="0 0 24 24"><polygon points="7 4 19 12 7 20 7 4"/></svg>',
     findings: '<svg viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>',
     view: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
@@ -695,16 +989,18 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       const f = tb(icon.flows, WORDS.flows, () => toggleMenu('flows')); f.setAttribute('aria-expanded', String(state.menu === 'flows'));
       const g = tb(icon.findings, WORDS.lights, () => toggleMenu('findings'), state.lit.length ? 'on' : ''); g.setAttribute('aria-expanded', String(state.menu === 'findings'));
       const v = tb(icon.view, 'Filters', () => toggleMenu('view')); v.setAttribute('aria-expanded', String(state.menu === 'view'));
-      dock.append(m, f, g, v, tb(icon.fit, 'Fit to screen', () => { closeMenus(); viewportAll(); }));
+      const q = tb(icon.ifaces, 'Interfaces', () => openSheet());
+      dock.append(m, f, g, ...(IF.cards.length ? [q] : []), v, tb(icon.fit, 'Fit to screen', () => { closeMenus(); viewportAll(); }));
     }
     stage.append(dock);
     renderMenu();
   }
-  function viewportAll() { const { pos, groups } = computeLayout(state.stack); viewport(null, pos, groups); }
+  function viewportAll() { const { pos, groups, frames } = computeLayout(state.stack); viewport(null, pos, groups, frames); }
   function toggleMenu(m) { state.menu = state.menu === m ? null : m; hideCard(); renderChrome(); }
   function closeMenus(redraw = true) { if (state.menu) { state.menu = null; if (redraw) renderChrome(); else if (pop) { pop.remove(); pop = null; } } }
   function opt(text, onClick, checked, extra) { const b = el('button', 'opt'); b.type = 'button'; if (extra) b.append(extra); b.append(text); if (checked != null) b.setAttribute('aria-checked', String(checked)); b.setAttribute('role', checked != null ? 'menuitemradio' : 'menuitem'); b.onclick = onClick; return b; }
   function renderMenu() {
+    scheduleBadges();
     if (pop) { pop.remove(); pop = null; }
     if (!state.menu) return;
     pop = el('div', 'pop'); pop.setAttribute('role', 'menu');
@@ -733,7 +1029,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     stage.append(pop);
   }
   function refreshClasses() {
-    cy.nodes().forEach((n) => { const id = n.id(); const node = N[id]; if (node.kind === 'tier') return; n.classes(nodeClasses(id)); if (n.isParent()) n.data('title', nodeLabel(node)); else n.data('label', nodeLabel(node) + '\n' + meta(node)); });
+    cy.nodes().forEach((n) => { const id = n.id(); const node = N[id]; if (node.kind === 'tier' || node.frame) return; n.classes(nodeClasses(id)); if (n.isParent()) n.data('title', nodeLabel(node)); else n.data('label', nodeLabel(node) + '\n' + meta(node)); });
     cy.edges().remove(); cy.add(edgesFor());
     renderChrome(); paintStep(); scheduleBadges();
   }
@@ -821,7 +1117,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     const ms = macros(); const at = Math.max(0, ms.findIndex((m) => state.step >= m.start && state.step <= m.end)); const cur = ms[at];
     const { a, b } = cur;
     cy.elements().addClass('dim');
-    cy.nodes('.tier').removeClass('dim');
+    cy.nodes('.tier, .frame').removeClass('dim');
     for (let i = 0; i < at; i++) for (const id of [ms[i].a, ms[i].b]) if (id) cy.getElementById(id).removeClass('dim').addClass('trail');
     // First step: light every box the walk-through will pass through, as a map of the journey ahead.
     if (at === 0) for (const m of ms) for (const id of [m.a, m.b]) if (id && id !== a && id !== b) { const n = cy.getElementById(id); n.removeClass('dim').addClass('ahead'); n.ancestors().removeClass('dim'); }
@@ -841,15 +1137,14 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (state.menu) closeMenus(); else if (state.selected) { state.selected = null; cy.nodes().unselect(); hideCard(); } else if (state.seq) stopSeq(); else if (state.stack.length) apply(state.stack.slice(0, -1)); }
+    if (e.key === 'Escape') { if (sheet) closeSheet(); else if (state.menu) closeMenus(); else if (state.selected) { state.selected = null; cy.nodes().unselect(); redrawEdges(); hideCard(); } else if (state.seq) stopSeq(); else if (state.stack.length) apply(state.stack.slice(0, -1)); }
     if (state.seq && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const ms = macros(); const at = ms.findIndex((m) => state.step >= m.start && state.step <= m.end); stepTo(at + (e.key === 'ArrowRight' ? 1 : -1)); }
     if (state.seq && e.key === 'ArrowDown') { e.preventDefault(); stepIn(); }
   });
   let orient = portrait();
   window.addEventListener('resize', () => { cy.resize(); if (portrait() !== orient) { orient = portrait(); apply(state.stack, { fit: true }); } else scheduleBadges(); });
 
-  // A proposal opens on the part it adds most to, where the detail is.
-  const most = (facts.proposal ? N.system.children : []).filter((id) => N[id].stats && !testOnly(id)).sort((a, b) => N[b].stats.added - N[a].stats.added)[0];
-  apply(most && N[most].stats.added && hasKids(most) ? [most] : [], { fit: true });
+  // The main map already shows what each area holds, so it opens whole.
+  apply([], { fit: true });
 })();
 </script>

@@ -43,6 +43,9 @@ in numbers, and what would trigger acting on it]
 | --- | --- | --- | --- |
 | new-module | [data/responsibility it alone owns] | [public interface] | existing-module |
 
+The signatures are drafted in [interfaces](YYYY-MM-DD-[slug]-interfaces.md). The plan may refine
+one, and says where it does.
+
 ## Acceptance
 
 - **US-N [story title]** — Given [state], When [action], Then [observable outcome].

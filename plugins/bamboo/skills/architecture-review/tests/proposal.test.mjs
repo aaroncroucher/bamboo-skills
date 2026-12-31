@@ -1,9 +1,10 @@
-// The proposal half of extract.mjs and build.mjs, run for real against a small repository.
+// extract.mjs and build.mjs, run for real against a small repository: mapping a proposal, laying
+// out the main map with and without a project's view file, and drafting interfaces.
 //
 //   node --test plugins/bamboo/skills/architecture-review/tests/proposal.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -16,7 +17,7 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 const FILES = {
   'src/api/app.ts': "import './legacy';\nimport '../storage/index';\n",
   'src/api/legacy.ts': '// The old way in.\n',
-  'src/storage/index.ts': '// Stores projects.\nexport {};\n',
+  'src/storage/index.ts': '// Stores projects.\n/** What can be stored. */\nexport interface Storage {\n  readonly save: (name: string) => void;\n  readonly load: (id: string) => string;\n}\n',
 };
 for (const [f, s] of Object.entries(FILES)) {
   mkdirSync(path.join(dir, 'repo', path.dirname(f)), { recursive: true });
@@ -27,9 +28,9 @@ git('init', '-q');
 git('add', '.');
 git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'base');
 
+const CONFIG = { repoDir: 'repo', root: '.', base: 'HEAD', proposal: 'proposal.json', draft: 'draft', containers: [{ id: 'service', label: 'Service', paths: ['src'] }] };
 function extract(proposal) {
-  const config = { repoDir: 'repo', root: '.', base: 'HEAD', proposal: 'proposal.json', containers: [{ id: 'service', label: 'Service', paths: ['src'] }] };
-  writeFileSync(path.join(dir, 'config.json'), JSON.stringify(config));
+  writeFileSync(path.join(dir, 'config.json'), JSON.stringify(CONFIG));
   writeFileSync(path.join(dir, 'proposal.json'), JSON.stringify(proposal));
   const r = spawnSync('node', [path.join(skill, 'extract.mjs'), path.join(dir, 'config.json')], { encoding: 'utf8' });
   return { status: r.status, problems: r.stderr.trim(), facts: r.status === 0 ? JSON.parse(r.stdout) : null };
@@ -38,8 +39,10 @@ function build(facts, review) {
   writeFileSync(path.join(dir, 'facts.json'), JSON.stringify(facts));
   writeFileSync(path.join(dir, 'review.json'), JSON.stringify(review));
   const r = spawnSync('node', [path.join(skill, 'build.mjs'), dir], { encoding: 'utf8' });
-  return { status: r.status, problems: r.stderr.trim() };
+  return { status: r.status, problems: r.stderr.trim(), said: r.stdout, page: r.status === 0 ? JSON.parse(readFileSync(path.join(dir, 'page/review.json'), 'utf8')) : null };
 }
+const EXPORTS = { title: 'Exports', features: [{ id: 'export', title: 'Export a project', nodes: ['dir:src/exports', 'src/api/routes/post-export.ts'] }] };
+const onMap = (t) => (typeof t === 'string' ? [t] : [...(t.area ? [t.area] : []), ...(t.row ?? t.col ?? [t.body]).flatMap(onMap)]);
 
 // The example in review-format.md, so the documented file is one the tool accepts.
 const format = readFileSync(path.join(skill, 'review-format.md'), 'utf8');
@@ -84,4 +87,79 @@ test('every proposed file must belong to a feature', () => {
   const feature = (nodes) => ({ title: 'Exports', features: [{ id: 'export', title: 'Export a project', nodes }] });
   assert.equal(build(facts, feature(['dir:src/exports'])).problems, 'features: none names the proposed file "src/api/routes/post-export.ts"');
   assert.equal(build(facts, feature(['dir:src/exports', 'src/api/routes/post-export.ts'])).status, 0);
+});
+
+test('with no view file, the main map is drawn from the code', () => {
+  const { facts } = extract(example);
+  const { page, problems } = build(facts, { ...EXPORTS, externals: [{ id: 'ext:db', label: 'Database', kind: 'store' }], runtime: [{ from: 'dir:src/storage', to: 'ext:db', label: 'SQL' }] });
+  assert.ok(page, problems);
+  for (const way of ['portrait', 'landscape']) {
+    const parts = onMap(page.map[way]);
+    assert.deepEqual(new Set(parts), new Set(['service', 'dir:src/api', 'dir:src/exports', 'dir:src/storage', 'area:stores', 'ext:db']));
+    assert.ok(parts.indexOf('dir:src/api') < parts.indexOf('dir:src/storage'), 'callers come first');
+  }
+});
+
+// The project's own view, as review-format.md documents it.
+const saved = format.split('## The project')[1].match(/^```json\n([\s\S]*?)^```/m)[1];
+function withView(text, run) {
+  const file = path.join(dir, 'repo/bamboo/architecture-view.md');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, text);
+  try { return run(); } finally { rmSync(path.dirname(file), { recursive: true }); }
+}
+
+test('a view file lays the map out: a new part joins its folder, and one that has gone is named', () => {
+  withView('# Architecture view\n\nWords for the agent.\n\n```json\n' + saved + '```\n', () => {
+    const { facts } = extract(example);
+    const { page, said, problems } = build(facts, { ...EXPORTS, externals: [{ id: 'ext:db', status: 'changed' }] });
+    assert.ok(page, problems);
+    assert.deepEqual(page.externals.find((x) => x.id === 'ext:db'), { id: 'ext:db', label: 'Database', kind: 'store', status: 'changed' });
+    assert.ok(onMap(page.map.portrait).includes('dir:src/exports'));
+    assert.match(said, /put in its folder's area: dir:src\/exports/);
+    assert.match(said, /no longer in the code.*dir:src\/reports/);
+  });
+});
+
+test('a view file that can only be read by the agent is fine; one the tools misread is refused', () => {
+  withView('Show the map first.\n', () => assert.equal(extract(example).status, 0));
+  withView('```json\n{ "layout": {} }\n```\n', () => assert.match(extract(example).problems, /unknown layout/));
+});
+
+const card = (over) => ({ id: 'find', at: 'dir:src/storage', title: 'Finding a project', what: 'Looks one up.', users: [['dir:src/exports', 'to read it']], calls: [{ name: 'find', takes: 'a name', does: 'Looks it up', returns: 'its id' }], code: ['src/storage/index.ts#Storage'], ...over });
+function draft(change) {
+  rmSync(path.join(dir, 'draft'), { recursive: true, force: true });
+  cpSync(path.join(dir, 'repo'), path.join(dir, 'draft'), { recursive: true });
+  const file = path.join(dir, 'draft/src/storage/index.ts');
+  writeFileSync(file, change(readFileSync(file, 'utf8')));
+}
+const addFind = (s) => s.replace('  readonly load', '  /** Its id, by name. */\n  readonly find: (name: string) => string;\n  readonly load');
+
+test('an interface is shown as today against the draft', () => {
+  draft(addFind);
+  const { facts } = extract(example);
+  const { page, problems } = build(facts, { ...EXPORTS, interfaces: { cards: [card()] } });
+  assert.ok(page, problems);
+  assert.equal(page.interfaces.cards[0].status, 'changed');
+  assert.deepEqual(page.interfaces.cards[0].code[0].lines, [
+    [' ', 'export interface Storage {'],
+    ['.', '  …'],
+    ['+', '  /** Its id, by name. */'],
+    ['+', '  readonly find: (name: string) => string;'],
+    ['.', '  …'],
+    [' ', '}'],
+  ]);
+  assert.match(readFileSync(path.join(dir, 'interfaces.md'), 'utf8'), /## What others use[\s\S]*### Finding a project\n\nChanged, in `src\/storage`: `find`\. Looks one up\./);
+});
+
+test('a card that does not match the draft is refused, and so is a change no card shows', () => {
+  draft((s) => addFind(s) + '\nexport type ProjectId = string;\n');
+  const { facts } = extract(example);
+  const tell = (over, more) => build(facts, { ...EXPORTS, interfaces: { cards: [card(over)], ...more } }).problems;
+  assert.match(tell(), /"src\/storage\/index\.ts#ProjectId" changed and no card shows it/);
+  assert.equal(tell({}, { unshown: ['src/storage/index.ts#ProjectId'] }), '');
+  assert.match(tell({ calls: [{ name: 'search', takes: 'x', does: 'x', returns: 'x' }] }), /"search" is not in its code/);
+  assert.match(tell({ code: ['src/storage/index.ts#Nope'] }), /the draft has no "Nope"/);
+  draft((s) => s);
+  assert.match(tell(), /is the same today/);
 });

@@ -18,6 +18,7 @@ Review this <architecture doc | implementation plan> before a human approves it.
 have no other context; read the files yourself.
 
 - Doc: <path>
+- Drafted interfaces (architecture docs, if any): <path>
 - Approved architecture doc it plans against (plans only): <path>
 - Decisions folders: <paths>
 - Repository root: <path>
@@ -29,7 +30,9 @@ have no other context; read the files yourself.
    calls out as an intentional decision is not a finding, but list it.
 2. <Architecture doc> Check that each decision is coherent with the code and the other
    decisions, that every module row has its owner, interface and dependencies, and that
-   acceptance stories use public interfaces only.
+   acceptance stories use public interfaces only. Check that the drafted interfaces do what
+   the decisions and acceptance stories need, and flag anything a caller or author must supply
+   that the module could work out itself.
    <Plan> Check the plan against the code: every file, function and command it names
    exists or is created by an earlier task; each phase is safe to deploy on its own
    (data written by old code, config arriving before it's required, migrations that

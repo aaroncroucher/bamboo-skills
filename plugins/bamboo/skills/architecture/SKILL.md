@@ -20,6 +20,8 @@ Run it before `spec`. `spec` reads the approved doc and plans within it.
 `CLAUDE.md` gives under its `Bamboo skills` heading. Without one, use the default shown.
 
 - Architecture docs: default `docs/architecture/`.
+- Architecture view: default `bamboo/architecture-view.md`. Optional: how this project wants its
+  maps and reviews to look. Read it before steps 5, 6 and 9 if it exists.
 
 ## Principles
 
@@ -54,7 +56,7 @@ Classify:
 
 - **No architecture change** — fits inside existing modules, interfaces, and
   dependencies. Say so in one line, list the modules touched and the user stories that
-  cover it, and ask for approval. Skip to step 8 (no doc saved, so no map or review).
+  cover it, and ask for approval. Skip to step 9 (no doc saved, so no map or review).
 - **Architecture change** — new module, new/changed public interface, new dependency
   edge, data-model or storage change, new pattern, or a cross-cutting concern.
   Continue.
@@ -105,7 +107,25 @@ Use [template.md](template.md). Keep it short:
 
 Save to `<architecture docs>/YYYY-MM-DD-<slug>.md` with `Status: Proposed`.
 
-### 5. Map the proposal
+### 5. Draft the interfaces
+
+Before the plan is the time to show the human how modules would talk to each other: a change
+costs a sentence now and a rewrite later. If the change adds or alters anything one module
+offers another, draft every such signature, as "Interfaces" in
+[review-format.md](../architecture-review/review-format.md) says. Leave out what stays inside a
+module.
+
+- Write them as real code in a scratch copy and type-check it. Doing so finds flaws that prose
+  hides; fix the doc when it does.
+- Ask of each: could the module work this out itself? Drop whatever a caller or author would have
+  to declare that the module can already see.
+- Keep what others *use* apart from what others *define* for the module to read.
+- Save `interfaces.md` beside the doc as `YYYY-MM-DD-<slug>-interfaces.md` and link it from the
+  Modules section.
+
+The plan may refine a signature, and says where it does.
+
+### 6. Map the proposal
 
 Build the interactive map the `architecture-review` skill makes after a build, but of the
 proposal: today's code with the proposed files and imports added on top. The human can open
@@ -120,31 +140,33 @@ diagram and the feature table.
 The map checks the doc. If it shows a dependency the module table doesn't allow, or a
 proposed file no feature needs, fix whichever is wrong.
 
-### 6. Self-review
+### 7. Self-review
 
 Before presenting, check:
 
 - Every module in the table has Owns, Exposes, and May depend on filled in.
-- The diagram, the feature table, the module table and the map agree: the same new files,
-  modules and dependencies in each.
+- The diagram, the feature table, the module table, the map and the interfaces agree: the same
+  new files, modules and dependencies in each.
 - No acceptance criterion references internals (classes, tables, private functions).
 - No pattern proposed with fewer than three occurrences.
 - No contradiction with an accepted ADR — or, if one is intentional, it's called out
   as a decision.
 - Nothing in the doc a reviewer could remove without losing a decision or contract.
 
-### 7. Independent review
+### 8. Independent review
 
 After the self-review, run the independent review in
 [independent-review.md](independent-review.md): a fresh subagent checks the doc against
 every accepted ADR and against the code. Fix or raise each finding as that file says,
 and show the review on the artifact. Do not ask for approval before it has run.
 
-### 8. Approve and hand off
+### 9. Approve and hand off
 
 Publish the map and the review artifact per [review-artifact.md](review-artifact.md) and give
 the user the link — the human reviews on mobile, so the artifact is the review surface, not
 the markdown. (For "no architecture change", the one-line summary in chat is enough.)
+If the human asks for the map or page to look different, see "When the human wants it shown
+differently" in the `architecture-review` skill.
 On explicit approval, set
 `Status: Approved`, then hand off to the `spec` skill with the doc path. `spec` must
 include tasks to update `ARCHITECTURE.md` and to propose ADRs (via the `adr` skill) for
@@ -159,6 +181,9 @@ The skill is working if:
 - Each approved change produces one short file in the architecture docs folder
 - Every doc has a diagram of the whole system, a table of where each feature would live and,
   where the tools can read the code, a linked interactive map, and they agree
+- Signatures between modules are drafted as code, checked, and shown before approval
+- Each choice the human is asked to check says what they decided, what that would mean here and
+  what the doc does instead, so they needn't ask why
 - A mobile-friendly review artifact is published, linked in the doc, and reviewed
   before approval
 - Every doc gets an independent review, which checks every accepted ADR, before
