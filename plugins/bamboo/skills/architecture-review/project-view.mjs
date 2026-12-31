@@ -9,8 +9,12 @@ const DEFAULT_VIEW = 'bamboo/architecture-view.md';
 const KEYS = ['config', 'map', 'externals', 'runtime', 'about'];
 
 function readView(file) {
-  const block = readFileSync(file, 'utf8').match(/^```json\n([\s\S]*?)^```/m);
-  if (!block) return {}; // words only: they are for the agent
+  const text = readFileSync(file, 'utf8');
+  const block = text.match(/^```json[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/m);
+  if (!block) {
+    if (/^\s*(?:`{3,}|~{3,})\s*json/im.test(text)) throw new Error(`${file}: its json block can't be read: open it with \`\`\`json and close it with \`\`\`, each at the start of a line`);
+    return {}; // words only: they are for the agent
+  }
   let view;
   try { view = JSON.parse(block[1]); } catch (e) { throw new Error(`${file}: its json block doesn't parse: ${e.message}`); }
   const odd = Object.keys(view).filter((k) => !KEYS.includes(k));

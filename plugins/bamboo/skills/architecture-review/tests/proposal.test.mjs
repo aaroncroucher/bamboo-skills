@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { declaration, diffLines, exportsOf } from '../interfaces.mjs';
 
 const skill = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = mkdtempSync(path.join(tmpdir(), 'proposal-'));
@@ -17,7 +18,7 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 const FILES = {
   'src/api/app.ts': "import './legacy';\nimport '../storage/index';\n",
   'src/api/legacy.ts': '// The old way in.\n',
-  'src/storage/index.ts': '// Stores projects.\n/** What can be stored. */\nexport interface Storage {\n  readonly save: (name: string) => void;\n  readonly load: (id: string) => string;\n}\n',
+  'src/storage/index.ts': '// Stores projects.\n/** What can be stored. */\nexport interface Storage {\n  readonly save: (name: string) => void;\n  readonly load: (id: string) => string;\n}\nexport const VERSION = 1;\n',
 };
 for (const [f, s] of Object.entries(FILES)) {
   mkdirSync(path.join(dir, 'repo', path.dirname(f)), { recursive: true });
@@ -122,6 +123,8 @@ test('a view file lays the map out: a new part joins its folder, and one that ha
 });
 
 test('a view file that can only be read by the agent is fine; one the tools misread is refused', () => {
+  withView(('# View\n\n```json \n' + saved + '```\n').replaceAll('\n', '\r\n'), () => assert.ok(onMap(build(extract(example).facts, { ...EXPORTS }).page.map.portrait).includes('area:stores')));
+  withView('  ```json\n{}\n  ```\n', () => assert.match(extract(example).problems, /its json block can't be read/));
   withView('Show the map first.\n', () => assert.equal(extract(example).status, 0));
   withView('```json\n{ "layout": {} }\n```\n', () => assert.match(extract(example).problems, /unknown layout/));
 });
@@ -156,10 +159,61 @@ test('a card that does not match the draft is refused, and so is a change no car
   draft((s) => addFind(s) + '\nexport type ProjectId = string;\n');
   const { facts } = extract(example);
   const tell = (over, more) => build(facts, { ...EXPORTS, interfaces: { cards: [card(over)], ...more } }).problems;
-  assert.match(tell(), /"src\/storage\/index\.ts#ProjectId" changed and no card shows it/);
+  assert.match(tell(), /"src\/storage\/index\.ts#ProjectId" is new and no card shows it/);
   assert.equal(tell({}, { unshown: ['src/storage/index.ts#ProjectId'] }), '');
   assert.match(tell({ calls: [{ name: 'search', takes: 'x', does: 'x', returns: 'x' }] }), /"search" is not in its code/);
-  assert.match(tell({ code: ['src/storage/index.ts#Nope'] }), /the draft has no "Nope"/);
+  assert.match(tell({ code: ['src/storage/index.ts#Nope'] }), /neither the draft nor today's code has "src\/storage\/index\.ts#Nope"/);
   draft((s) => s);
   assert.match(tell(), /is the same today/);
+});
+
+test('an export the draft drops is shown as removed, or refused if no card names it', () => {
+  draft((s) => addFind(s).replace(/export const VERSION.*\n/, ''));
+  const { facts } = extract(example);
+  const made = (code) => build(facts, { ...EXPORTS, interfaces: { cards: [card(), ...(code ? [card({ id: 'gone', code, calls: [{ name: 'VERSION', does: 'Named the format', holds: 'a number' }] })] : [])] } });
+  assert.match(made().problems, /#VERSION" would go and no card shows it/);
+  const { page, problems } = made(['src/storage/index.ts#VERSION']);
+  assert.ok(page, problems);
+  assert.equal(page.interfaces.cards[1].status, 'removed');
+  assert.deepEqual(page.interfaces.cards[1].code[0].lines, [['-', 'export const VERSION = 1;']]);
+});
+
+test('a declaration is every overload of a name, without a function body', () => {
+  const f = 'export function f(a: string): void;\nexport function f(a: number): void;\nexport function f(a: unknown): void {\n  use(a);\n}\n';
+  assert.deepEqual(declaration(f, 'f'), ['export function f(a: string): void;', 'export function f(a: number): void;', 'export function f(a: unknown): void']);
+  assert.deepEqual(declaration('export async function g(\n  a: string,\n): Promise<{\n  b: string;\n}> {\n  return h(a);\n}\n', 'g'), ['export async function g(', '  a: string,', '): Promise<{', '  b: string;', '}>']);
+  assert.deepEqual(declaration('export const k = (a: string) => {\n  use(a);\n};\n', 'k'), ['export const k = (a: string)']);
+  assert.deepEqual(declaration('export const k = (go: () => void): string => run(go);\n', 'k'), ['export const k = (go: () => void): string']);
+  assert.deepEqual(declaration('export function f(a: string): string { return a; }\n', 'f'), ['export function f(a: string): string']);
+  assert.deepEqual(declaration('export class C extends B {\n  readonly n = 1;\n  constructor(a: string) {\n    super(a);\n  }\n  get(id: string): string {\n    return id;\n  }\n  size() { return 1; }\n}\n', 'C'), ['export class C extends B {', '  readonly n = 1;', '  constructor(a: string)', '  get(id: string): string', '  size()', '}']);
+  assert.deepEqual(declaration('def m(a: str) -> int:\n    return 1\n', 'm'), ['def m(a: str) -> int']);
+  assert.deepEqual(declaration('export const n = {\n  a: 1,\n};\n', 'n'), ['export const n = {', '  a: 1,', '};']);
+});
+
+test('an added member starts at its own comment, not its neighbour\'s', () => {
+  const member = (n) => ['  /**', `   * Does ${n}.`, '   */', `  ${n}(): void;`];
+  const lines = diffLines(['interface X {', ...member('b'), '}'], ['interface X {', ...member('a'), ...member('b'), '}']);
+  assert.deepEqual(lines, [[' ', 'interface X {'], ...member('a').map((s) => ['+', s]), ['.', '  …'], [' ', '}']]);
+});
+
+test('a map that would hide a box is refused', () => {
+  const { facts } = extract(example);
+  const tell = (tree) => build(facts, { ...EXPORTS, map: { portrait: tree, landscape: tree } }).problems;
+  assert.match(tell({ area: 'area:some', label: 'Some', body: { row: ['dir:src/api', 'dir:src/storage'] } }), /"dir:src\/api" is inside "service", which is not an area on the map/);
+  assert.match(tell({ area: 'service', label: 'Service', plain: true, body: 'dir:src/api' }), /"service" is a real part, so it can't be plain/);
+});
+
+test('every way of exporting counts', () => {
+  const source = "import type T from './t';\nexport { a, b as c } from './a';\nexport type {\n  D,\n} from './d';\nexport * from './e';\nconst f = 1;\nexport { f };\nexport let g = 1;\nexport function* h(): Iterable<string> {\n  yield 'x';\n}\nexport const enum I {\n  One,\n}\n";
+  assert.deepEqual(Object.fromEntries(exportsOf(source)), {
+    g: ['export let g = 1;'],
+    h: ['export function* h(): Iterable<string>'],
+    I: ['export const enum I {', '  One,', '}'],
+    a: ["export { a } from './a';"],
+    c: ["export { b as c } from './a';"],
+    D: ["export type { D } from './d';"],
+    f: ['const f = 1;', 'export { f };'],
+    "* from './e'": ["export * from './e';"],
+  });
+  assert.equal(declaration(source, 'T'), null);
 });

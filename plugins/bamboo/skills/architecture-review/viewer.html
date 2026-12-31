@@ -121,7 +121,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
 .ifs { display: grid; gap: 6px; }
 .ifr { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: center; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 10px; min-height: 44px; cursor: pointer; }
 .ifr .st { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; font: 600 12px var(--font-mono); border: 1.5px solid; grid-row: span 2; }
-.st.added { color: var(--added); background: var(--added-bg); } .st.changed { color: var(--changed); background: var(--changed-bg); }
+.st.added { color: var(--added); background: var(--added-bg); } .st.changed { color: var(--changed); background: var(--changed-bg); } .st.removed { color: var(--removed); background: var(--removed-bg); }
 .ifr b { font-weight: 600; } .ifr code { grid-column: 2; font: 11.5px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
 .ifr .ar { grid-column: 3; grid-row: 1 / span 2; color: var(--muted); }
 .ifr[aria-expanded="true"] .ar { transform: rotate(90deg); }
@@ -214,7 +214,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   // the main map itself, so nothing has to be opened to see it. An area is a real folder (its card
   // still works) or a group that exists only here.
   const AREA = {}; // node id -> the innermost framed area it is in
-  const FRAMES = new Set(), REST = {};
+  const FRAMES = new Set();
   const QUIET = new Set(review.map.quiet || []); // files that wire everything: their arrows show when tapped
   const treeKids = (t) => typeof t === 'string' ? [] : t.row || t.col || (t.body ? [t.body] : []);
   {
@@ -222,7 +222,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     const walk = (t, frame) => {
       if (typeof t === 'string') { seen.add(t); if (frame) AREA[t] = frame; return; }
       if (t.area) {
-        if (!N[t.area]) N[t.area] = { id: t.area, kind: 'area', parent: null, children: [], status: 'unchanged' };
+        if (!N[t.area]) N[t.area] = { id: t.area, kind: 'area', parent: null, home: frame, children: [], status: 'unchanged' };
         N[t.area].areaLabel = t.label;
         if (!t.plain) { FRAMES.add(t.area); frame = t.area; }
         const id = 'tier:' + t.area; N[id] = { id, kind: 'tier', label: t.label, parent: 'system', children: [], status: 'unchanged' };
@@ -232,7 +232,8 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     walk(review.map.portrait, null); walk(review.map.landscape, null);
     const flat = (id) => FRAMES.has(id) ? N[id].children.flatMap(flat) : [id];
     N.system.children = N.system.children.flatMap(flat);
-    for (const id of N.system.children) N[id].parent = 'system';
+    // Boxes sit on the main map, but `home` still says which folder each is in.
+    for (const id of N.system.children) { N[id].home = N[id].parent; N[id].parent = 'system'; }
     for (const id of FRAMES) N[id].frame = true;
   }
   const isFrame = (id) => !!(N[id] && N[id].frame);
@@ -253,6 +254,8 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   const prTitle = Object.fromEntries(facts.prs.map((p) => [String(p.id), p.title]));
   const pathCache = {};
   const pathTo = (id) => pathCache[id] || (pathCache[id] = (() => { const p = []; let n = N[id]; while (n) { p.unshift(n.id); n = N[n.parent]; } return p; })());
+  // The same, by folder: through the areas a box was brought out of.
+  const homePath = (id) => { const p = []; let n = N[id]; while (n) { p.unshift(n.id); n = N[n.home || n.parent]; } return p; };
   const testCache = {};
   const testOnly = (id) => id in testCache ? testCache[id] : (testCache[id] = (() => { const n = N[id]; if (n.kind === 'file') return !!n.test; if (n.kind === 'external') return false; if (n.tests) return true; return n.children.length > 0 && n.children.every(testOnly); })());
   const hasKids = (id) => !isFrame(id) && N[id].kind !== 'external' && N[id].kind !== 'file' && kidsOf(id).length > 0;
@@ -524,7 +527,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
 
   const topOf = (id) => pathTo(id)[1];
   function redrawEdges() { cy.edges().not('#step').remove(); cy.add(edgesFor()); if (state.seq || state.lit.length) paintStep(); }
-  const within = (id, box) => pathTo(id).includes(box);
+  const within = (id, box) => (isFrame(box) ? homePath(id) : pathTo(id)).includes(box);
   // Which way an arrow goes, as seen from the clicked box.
   const side = (to) => within(to, state.selected) ? ' mine in' : ' mine out';
   function edgesFor() {
@@ -550,19 +553,26 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
       // On the main map, one arrow between two areas stands for the many between what they hold.
       // Click a part to see its own.
       const mine = sel && within(r.a, sel) !== within(r.b, sel);
-      if (!mine && (st === 'unchanged' || state.mode !== 'diff') && !(focus && (inFocus(r.a) || inFocus(r.b)))) {
+      // Selecting an area lights its area arrows, and each new or removed one of what it holds.
+      if ((!mine || isFrame(sel)) && (st === 'unchanged' || state.mode !== 'diff') && !(focus && (inFocus(r.a) || inFocus(r.b)))) {
         const x = AREA[topOf(r.a)], y = AREA[topOf(r.b)];
-        if (x !== y || !x) { if (x && y && !QUIET.has(topOf(r.a))) areas.set(x + '>' + y, [x, y]); continue; }
+        if (x && y && x !== y) { if (!QUIET.has(topOf(r.a))) areas.set(x + '>' + y, [x, y]); continue; }
       }
       els.push({ group: 'edges', data: { id: 'i:' + r.a + '>' + r.b, source: r.a, target: r.b }, classes: (state.mode === 'diff' ? st : 'neutral') + (r.t ? ' typeonly' : '') + (inFocus(r.a) || inFocus(r.b) ? '' : ' far') + (mine ? side(r.b) : '') });
     }
     // Layers: an arrow that only skips over a layer already joined to both is left out.
-    for (const [x, y] of areas.values()) if (![...areas.values()].some(([p, q]) => p === x && q !== y && areas.has(q + '>' + y) && !areas.has(y + '>' + q)) && cy.getElementById(x).nonempty() && cy.getElementById(y).nonempty()) els.push({ group: 'edges', data: { id: 'z:' + x + '>' + y, source: x, target: y }, classes: 'area' + (x === sel || y === sel ? side(y) : '') });
+    for (const [x, y] of areas.values()) if (![...areas.values()].some(([p, q]) => p === x && q !== y && areas.has(q + '>' + y) && !areas.has(y + '>' + q)) && cy.getElementById(x).nonempty() && cy.getElementById(y).nonempty()) els.push({ group: 'edges', data: { id: 'z:' + x + '>' + y, source: x, target: y }, classes: 'area' + (sel && within(x, sel) !== within(y, sel) ? side(y) : '') });
+    // An end inside a shut box is drawn from that box, so several connections may share one arrow.
+    const wires = new Map();
     for (const r of review.runtime || []) {
-      if (cy.getElementById(r.from).empty() || cy.getElementById(r.to).empty()) continue;
       if ((state.mode === 'before' && r.status === 'added') || (state.mode === 'after' && r.status === 'removed')) continue;
-      els.push({ group: 'edges', data: { id: 'r:' + r.from + '>' + r.to, source: r.from, target: r.to, label: r.label }, classes: 'runtime ' + (state.mode === 'diff' ? (r.status === 'changed' ? 'unchanged' : r.status) : 'neutral') + (sel && within(r.from, sel) !== within(r.to, sel) ? side(r.to) : '') });
+      const a = frontierOf(r.from), b = frontierOf(r.to);
+      if (!a || !b || a === b) continue;
+      const w = wires.get(a + '>' + b) || { a, b, labels: new Set(), status: r.status };
+      w.labels.add(r.label); if (w.status !== r.status) w.status = 'changed';
+      wires.set(a + '>' + b, w);
     }
+    for (const [k, w] of wires) els.push({ group: 'edges', data: { id: 'r:' + k, source: w.a, target: w.b, label: [...w.labels].join(', ') }, classes: 'runtime ' + (state.mode === 'diff' ? (w.status === 'changed' ? 'unchanged' : w.status) : 'neutral') + (sel && within(w.a, sel) !== within(w.b, sel) ? side(w.b) : '') });
     if (els.some((e) => / mine/.test(e.classes))) for (const e of els) if (!/ mine/.test(e.classes)) e.classes += ' quiet';
     return els;
   }
@@ -579,7 +589,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     });
     return busy;
   }
-  async function applyNow(stack, { focus = null, fit = false } = {}) {
+  async function applyNow(stack, { focus = null, fit = false, show = null } = {}) {
     levelCache.clear(); sizeCache.clear();
     stack = stack.filter((id, i) => eligible(id) && hasKids(id) && (i === 0 ? N[id].parent === 'system' : N[id].parent === stack[i - 1]));
     state.stack = stack;
@@ -626,7 +636,11 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     }
     for (const id of stack) cy.getElementById(id).classes(nodeClasses(id));
     lastFrames = frames;
-    if (focus || fit) viewport(focus ? groups[focus] : null, pos, groups, frames);
+    if (show) { // all of these, wherever they are
+      const p = {}, g = {};
+      for (const id of show) { const at = N[id] && [...pathTo(id)].reverse().find((a) => pos[a] || groups[a]); if (at) { if (groups[at]) g[at] = groups[at]; else p[at] = pos[at]; } }
+      if (Object.keys({ ...p, ...g }).length) viewport(null, p, g);
+    } else if (focus || fit) viewport(focus ? groups[focus] : null, pos, groups, frames);
     await Promise.all(anims);
     leaving.remove();
     for (const id in frames) { const f = frames[id], e = cy.getElementById(id); e.data({ w: f.x2 - f.x1, h: f.y2 - f.y1 }); e.position({ x: (f.x1 + f.x2) / 2, y: (f.y1 + f.y2) / 2 }); e.removeStyle('width height'); }
@@ -817,10 +831,11 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     const lines = []; let doc = null;
     for (const [s, text] of d.lines) {
       const t = text.trim(), starts = t.startsWith('/**');
+      if (s === '.') doc = null; // the rest of the comment is not shown
       if (starts || doc) { const words = t.replace(/^\/\*\*\s?/, '').replace(/\s*\*\/$/, '').replace(/^\*\s?/, ''); if (starts || doc[0] !== s) { doc = [s, words, true]; lines.push(doc); } else doc[1] = (doc[1] + ' ' + words).trim(); if (/\*\/$/.test(t)) doc = null; }
       else lines.push([s, text]);
     }
-    for (const [s, text, isDoc] of lines) { const l = el('div', (s === '+' ? 'a' : s === '-' ? 'd' : '') + (isDoc ? ' c doc' : s === '.' ? ' c' : ''), text || ' '); if (s === '+' || s === '-') l.dataset.s = s === '-' ? '−' : '+'; p.append(l); }
+    for (const [s, text, isDoc] of lines) { if (isDoc && !text) continue; const l = el('div', (s === '+' ? 'a' : s === '-' ? 'd' : '') + (isDoc ? ' c doc' : s === '.' ? ' c' : ''), text || ' '); if (s === '+' || s === '-') l.dataset.s = s === '-' ? '−' : '+'; p.append(l); }
     return p;
   }
   // The first piece of code, and the rest behind a button, so that a screen shows one thing.
@@ -831,9 +846,10 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   }
   function whoLine(text, list) { const p = el('p', 'who', text + ' '); list.forEach(([id, why], i) => { if (i) p.append('; '); p.append(el('b', '', plain(id))); if (why) p.append(' (' + why + ')'); }); return p; }
   function whos(c, box) { box.append(whoLine(c.kind === 'define' ? 'Defined by' : 'Used by', c.users)); if (c.uses.length) box.append(whoLine('Uses', c.uses)); }
+  const SIGN = { added: '+', changed: '~', removed: '−' };
   function rowOf(c, where) {
     const wrap = el('div', 'ifb'), b = el('button', 'ifr'); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
-    b.append(el('span', 'st ' + c.status, c.status === 'added' ? '+' : '~'), el('b', '', c.title), el('span', 'ar', '›'), el('code', '', (where ? plain(c.at) + ': ' : '') + c.call));
+    b.append(el('span', 'st ' + c.status, SIGN[c.status]), el('b', '', c.title), el('span', 'ar', '›'), el('code', '', (where ? plain(c.at) + ': ' : '') + c.call));
     let open = null;
     b.onclick = () => { if (open) { open.remove(); open = null; } else { open = el('div', 'ifb'); open.append(el('p', '', c.what)); whos(c, open); open.append(codes(c)); wrap.append(open); } b.setAttribute('aria-expanded', String(!!open)); };
     wrap.append(b); return wrap;
@@ -903,7 +919,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
         const head = el('div', 'heads'); for (const t of def ? ['Interface', 'Who defines it', 'What they say', 'When it is used'] : ['Interface', 'Takes', 'Does', 'Returns or holds']) head.append(el('span', '', t)); head.setAttribute('aria-hidden', 'true'); inn.append(head);
       }
       const one = el('article', 'one'), b = el('button', 'sum'), first = c.calls[0], rest = c.calls.slice(1); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
-      const name = el('span', 'nm'); name.append(el('span', 'st ' + c.status, c.status === 'added' ? '+' : '~'), el('b', '', c.title), el('span', 'ar', '›'));
+      const name = el('span', 'nm'); name.append(el('span', 'st ' + c.status, SIGN[c.status]), el('b', '', c.title), el('span', 'ar', '›'));
       const at = el('span', 'at'); at.append(el('span', 'chip', plain(c.at)), el('code', '', first.n)); if (rest.length) at.append(el('span', 'plus', '+' + rest.length + ' more')); name.append(at);
       b.append(name, ...ioOf(first)); one.append(b);
       let open = null;
@@ -931,8 +947,8 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
   // Dependencies gained or lost at this node's own level.
   function depChanges(id) {
     const n = N[id]; if (!n.parent || n.kind === 'external') return [];
-    const scope = n.parent, out = new Map();
-    const under = (f) => { const p = pathTo(f); const i = p.indexOf(scope); return i >= 0 ? p[i + 1] : null; };
+    const scope = n.parent, out = new Map(), path = isFrame(id) ? homePath : pathTo;
+    const under = (f) => { const p = path(f); const i = p.indexOf(scope); return i >= 0 ? p[i + 1] : null; };
     for (const [side, list] of [['b', facts.edges.before], ['a', facts.edges.after]]) for (const e of list) {
       if (!edgeOk(e)) continue;
       const x = under(e[0]), y = under(e[1]);
@@ -1042,7 +1058,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     const p = pathTo(first).slice(1);
     const stack = hasKids(first) && f.nodes.length === 1 ? p : p.slice(0, -1);
     state.lit = f.nodes;
-    apply(stack, { focus: stack[stack.length - 1] || null }).then(() => { const target = frontierOf(first); if (target) select(target); });
+    apply(stack, { show: f.nodes }).then(() => { const target = frontierOf(first); if (target) select(target); });
   }
 
   // ---------- Workflow player ----------
@@ -1060,7 +1076,7 @@ a.chip { text-decoration: none; font-family: var(--font-mono); }
     return out;
   }
   let opened = new Set(); // boxes the player has opened during this walk-through
-  function startSeq(s) { state.menu = null; state.seq = s; state.step = 0; state.auto = []; opened = new Set(); state.lit = []; hideCard(); state.selected = null; cy.nodes().unselect(); paintStep(true); }
+  function startSeq(s) { state.menu = null; state.seq = s; state.step = 0; state.auto = []; opened = new Set(); state.lit = []; hideCard(); state.selected = null; cy.nodes().unselect(); redrawEdges(); paintStep(true); }
   const curMacro = () => macros().find((m) => state.step >= m.start && state.step <= m.end);
   // The closed box a step can open: the one it runs inside, or, for a step between two boxes,
   // the box it goes to (else the one it comes from). One part used deeper is enough.

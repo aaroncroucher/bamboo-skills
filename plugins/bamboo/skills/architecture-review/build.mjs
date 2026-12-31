@@ -44,11 +44,11 @@ for (const [scope, tiers] of Object.entries(review.tiers || {})) {
   if (scope === 'system') problems.push('tiers.system: the main map is laid out by `map`, not tiers');
   for (const t of tiers) { if (!t.label) problems.push(`tiers.${scope}: a tier has no label`); for (const id of t.nodes || []) need(id, `tiers.${scope}`); }
 }
-if (review.map) problems.push(...checkMap(review.map, ids));
+if (review.map) problems.push(...checkMap(review.map, facts, ids));
 else if (view.map) {
   const fitted = fitMap(view.map, facts, ids);
   review.map = fitted.map;
-  problems.push(...checkMap(review.map, ids));
+  problems.push(...checkMap(review.map, facts, ids));
   fitted.gone.forEach((id) => stale.add(id));
   if (fitted.joined.length) console.log(`put in its folder's area: ${fitted.joined.join(', ')}`);
 } else review.map = defaultMap(facts, review.externals, review.runtime);

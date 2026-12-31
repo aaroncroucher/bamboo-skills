@@ -104,19 +104,27 @@ export function fitMap(map, facts, known) {
 }
 
 /** What is wrong with a map, as a list of problems. */
-export function checkMap(map, known) {
+export function checkMap(map, facts, known) {
   const problems = [];
   const on = {};
+  const N = facts.nodes;
   for (const way of ['portrait', 'landscape']) {
     const seen = (on[way] = new Set());
     if (!map[way]) { problems.push(`map.${way}: missing`); continue; }
+    const open = new Set(['system']);
+    walk(map[way], (t) => { if (t.area && N[t.area]) open.add(t.area); });
+    // Only what an open area holds is on the main map; anything else would silently not be drawn.
+    const reach = (id) => { if (N[id] && N[id].parent && !open.has(N[id].parent)) problems.push(`map.${way}: "${id}" is inside "${N[id].parent}", which is not an area on the map`); };
     walk(map[way], (t) => {
       if (typeof t === 'string') {
         if (!known.has(t)) problems.push(`map.${way}: unknown node "${t}"`);
         if (seen.has(t)) problems.push(`map.${way}: "${t}" appears twice`);
         seen.add(t);
+        reach(t);
       } else if (t.area) {
         if (!t.area.startsWith('area:') && !known.has(t.area)) problems.push(`map.${way}: unknown node "${t.area}"`);
+        reach(t.area);
+        if (t.plain && N[t.area]) problems.push(`map.${way}: "${t.area}" is a real part, so it can't be plain; only an "area:" group can`);
         if (!t.label) problems.push(`map.${way}: "${t.area}" has no label`);
         if (!t.body) problems.push(`map.${way}: "${t.area}" has no body`);
       } else if (!t.row && !t.col) problems.push(`map.${way}: a part is neither a row, a column nor an area`);

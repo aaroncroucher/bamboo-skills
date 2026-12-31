@@ -147,7 +147,8 @@ and, optionally, one `json` block, which the tools read:
   to them, and need give only an `id` (or `from` and `to`) and what is different this time.
 - **map**: rows, columns and areas, once for a phone (`portrait`) and once for a wide screen
   (`landscape`). An area is a real folder or part (its id), or a group that exists only on the map
-  (`area:` and a name). `plain` leaves out its frame. `quiet` names files that wire everything
+  (`area:` and a name). `plain` leaves out a group's frame. To put a box on the map, make the
+  folder it is in an area too; `build.mjs` refuses one that would not show. `quiet` names files that wire everything
   together, whose arrows show only when tapped.
 - The code moves on after the file is written. A new part joins its folder's area by itself, and
   `build.mjs` names any part that has gone, to take out of the file.
@@ -183,7 +184,8 @@ to the copy's path. Then `review.json` takes:
 ```
 
 - **code**: `file#name` is read from the draft and compared with the code at `base`. It finds a
-  top-level declaration by its indentation, so the code must be formatted. Write a `diff` by hand
+  top-level declaration by its indentation, so the code must be formatted, and leaves out a
+  function's body. A declaration the draft no longer has is shown as removed. Write a `diff` by hand
   for what isn't a declaration, such as a route.
 - **calls**: the first shows while the card is closed, so give the one that matters most. Say
   what goes in and comes out in plain words ("a promise of a list of projects"), not types. A
