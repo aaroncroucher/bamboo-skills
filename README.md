@@ -9,7 +9,7 @@ reviewed, guarded PR merges. Skills appear in sessions as `bamboo:<name>`.
 | `bamboo:planning` | Start a planning session from a handover doc and ADRs (or build both from scratch), end it with the files to carry forward, or pack the repo's ADRs for one |
 | `bamboo:architecture` | Approve the architecture of a coding task before planning, with an interactive map of where each new feature would live |
 | `bamboo:spec` | Plan an implementation against the approved architecture |
-| `bamboo:review-build` | Run one independent code review when a build is finished and CI is green |
+| `bamboo:review-build` | Run one independent code review when a build is finished, before its PR leaves draft |
 | `bamboo:architecture-review` | After a build, show how its architecture changed on an interactive before/after map, and record the refactors the human picks |
 | `bamboo:pr` | Open the PR after pushing (its own template filled, subscribed), then squash-merge it once checks and review are done |
 | `bamboo:adr` | Write or supersede an ADR, with the human approving its text first |
@@ -94,12 +94,32 @@ guard through the `installPath` of `bamboo@bamboo-skills` in
 `~/.claude/plugins/installed_plugins.json`, passes the tool input to it on stdin,
 and turns any exit other than 0 or 2 into a block.
 
+## Run CI once per PR
+
+Code PRs stay drafts until their review's findings are fixed. To save CI minutes, have a
+project skip its checks on drafts. In each workflow that runs on pull requests:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  test:
+    if: ${{ !github.event.pull_request.draft }}
+```
+
+`ready_for_review` is what starts the checks when the PR is marked ready; without it they
+never run, and the merge guard blocks. Put the `if` on every job of a workflow or on none:
+the guard notices a workflow that was skipped whole, not one skipped job beside others
+that ran.
+
 ## Merge guard
 
 The plugin ships a PreToolUse hook (`plugins/bamboo/hooks/guard-merge.sh`) on
 `mcp__github__merge_pull_request`. It reads the PR through `gh api` and blocks the
-merge unless the PR is open and not a draft, every check on its head commit passed,
-no review thread is unresolved, and a PR that changes anything but `*.md` carries
+merge unless the PR is open and not a draft, every check on its head commit passed
+(one skipped while the PR was a draft must have run since), no review thread is unresolved, and a PR that changes anything but `*.md` carries
 the `code-reviewed` label `bamboo:review-build` adds. The merge must name the head
 commit it checked (`expectedHeadSha`). If it can't check, it blocks. When all of that
 holds and the PR changes a file in any folder named `decisions`, it asks the human,
