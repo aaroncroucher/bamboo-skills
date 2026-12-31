@@ -15,7 +15,8 @@ Two parts, one page:
    seen the code. Include: what a person can do after this change; a diagram of the
    moving parts; for an architecture doc, where each feature would live, with a link to
    the interactive map if there is one, described as a best guess; one or two walkthroughs of key flows (sequence diagrams); the
-   decisions to check before approving (see below); the drafted interfaces, if any, as
+   decisions to check before approving (see below); the outside assumptions, each with how it was
+   tried and what happened; the drafted interfaces, if any, as
    compact rows that open; the
    independent review's results (see [independent-review.md](independent-review.md));
    what is deliberately left for later; a short glossary if new terms appear.

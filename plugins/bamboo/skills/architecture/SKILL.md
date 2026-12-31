@@ -70,6 +70,18 @@ Look at how the codebase already solves similar problems, count repeated shapes 
 principle 2), and research established approaches for the domain. Note any
 library/service that would make building unnecessary.
 
+**Try what you assume about things you don't control.** List what the design relies on from outside
+the codebase: how a third-party tool, API, cloud service, model, device or browser behaves, what it
+allows, and that it exists where you need it. Reviews compare documents with documents and code, so
+none of them can catch a wrong one. Try each against the real thing, at the version you'll use, as
+soon as an option rests on it. A stand-in or the documentation shows only what someone believes.
+
+- Keep each try small: one request, one command, one short session. Work in your scratchpad.
+- If it doesn't hold, change the options before showing them.
+- If you can't try it (it needs the human's account, device or money), write the exact steps, ask the
+  human to run them, and wait for the result. If they'd rather not, they accept it by name in the doc.
+- If trying it is a project in itself, propose a time-boxed spike first.
+
 ### 3. Present 2–3 options
 
 For each **significant** decision (not every decision — only the hard-to-reverse or
@@ -99,6 +111,7 @@ Use [template.md](template.md). Keep it short:
 - **One thing to watch** is the place the change strains most. Omit it if there is none.
 - **Modules** lists only modules added or changed. This table is the contract; the diagram,
   the feature table and the map are for orientation.
+- **Outside assumptions** has one row for each thing tried in step 2, with its result.
 - **Acceptance** lists user stories as Given/When/Then — these become the spec's
   acceptance tests.
 - **Patterns** lists patterns introduced or reused, or a shape's occurrence count if it
@@ -147,6 +160,9 @@ Before presenting, check:
 - Every module in the table has Owns, Exposes, and May depend on filled in.
 - The diagram, the feature table, the module table, the map and the interfaces agree: the same
   new files, modules and dependencies in each.
+- Every outside assumption is in its table, and each was tried against the real thing or accepted by
+  the human by name. Read each decision and story again for one you missed: a tool's flag, a quota,
+  how an outside agent reacts to an answer.
 - No acceptance criterion references internals (classes, tables, private functions).
 - No pattern proposed with fewer than three occurrences.
 - No contradiction with an accepted ADR — or, if one is intentional, it's called out
@@ -188,6 +204,7 @@ The skill is working if:
   before approval
 - Every doc gets an independent review, which checks every accepted ADR, before
   approval is asked for, and the artifact shows its findings and how each was resolved
+- No doc reaches the human with an outside assumption that is neither tried nor accepted by them
 - Acceptance criteria are Given/When/Then over public interfaces
 - Patterns are only proposed at three or more occurrences
 - `spec` plans cite the architecture doc and don't reopen its decisions

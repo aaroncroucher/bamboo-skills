@@ -28,7 +28,12 @@ have no other context; read the files yourself.
    permissions, process or vocabulary), say whether the doc is consistent with it.
    Quote the ADR sentence and the doc sentence for any conflict. A conflict the doc
    calls out as an intentional decision is not a finding, but list it.
-2. <Architecture doc> Check that each decision is coherent with the code and the other
+2. Outside assumptions. Find everything the doc relies on from a tool, service, model or device
+   the project doesn't control. Each belongs in a table of outside assumptions, in the doc or in
+   the architecture doc it plans against, with what happened when it was tried against the real
+   thing. Report as blocking each one that is missing, or has neither a result nor the human's
+   acceptance by name.
+3. <Architecture doc> Check that each decision is coherent with the code and the other
    decisions, that every module row has its owner, interface and dependencies, and that
    acceptance stories use public interfaces only. Check that the drafted interfaces do what
    the decisions and acceptance stories need, and flag anything a caller or author must supply
