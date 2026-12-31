@@ -47,7 +47,7 @@ Or enable it for everyone working on a project by adding to the project's
 ```
 
 Then tell the skills where things live by adding this to the project's `CLAUDE.md`
-(paths shown are the defaults; list only the ones that differ):
+(the values shown are the defaults; list only the ones that differ):
 
 ```markdown
 ## Bamboo skills
@@ -58,6 +58,7 @@ Then tell the skills where things live by adding this to the project's `CLAUDE.m
 - Agent steering docs: (none)
 - Walkthroughs: `e2e/walkthroughs/`
 - Architecture view: `bamboo/architecture-view.md`
+- PR size: 800 shipped lines
 ```
 
 Architecture maps and reviews need no set-up: the main map is drawn from the code. To arrange it

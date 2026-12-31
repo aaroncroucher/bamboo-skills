@@ -38,7 +38,8 @@ have no other context; read the files yourself.
    (data written by old code, config arriving before it's required, migrations that
    run against live data); every new role, secret, service or config key has its
    plumbing and its deploy and rollback steps; dependencies between phases and tasks
-   are right; no task is too big for one sitting.
+   are right; no task is too big for one sitting; each PR's estimated size is believable
+   for the files it changes, and is within the project's limit or says why it can't be split.
 
 Report:
 - ADRs checked: the count, then one line per ADR the doc touches: title,

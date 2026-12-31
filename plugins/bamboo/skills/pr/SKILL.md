@@ -30,12 +30,25 @@ open or merge the PR another way.
 - Work happens on a branch prefixed `claude/`, never on the default branch. If you
   are on the default branch, create one and move the commits there before pushing.
 - Every commit is pushed (`git status -sb` shows nothing ahead).
+- The branch is within the size limit (below).
 - Look for an existing PR for this branch (`mcp__github__list_pull_requests` with
   `head: <owner>:<branch>`):
   - **Open** — don't open another. Update its body if the scope changed, then go to
     step 4.
   - **Merged** — the branch is finished. Start follow-up work as a new branch from
     the latest default branch and a new PR.
+
+#### Size
+
+A reviewer finds fewer problems per line as a PR grows, so a PR changes at most **800 shipped
+lines**. Count added and deleted lines (`git diff --numstat origin/<base>...HEAD`) in the files
+that ship: leave out tests, docs, lockfiles and generated files. A project sets its own limit as
+`PR size` under its `Bamboo skills` heading.
+
+- **Over the limit:** split it, each part safe to merge on its own.
+- **Moves, renames and formatting** go in a PR of their own, whatever its size, so that the
+  lines that change behaviour aren't lost among them.
+- **It can't be split:** say why in the body. `review-build` then reviews it an area at a time.
 
 ### 2. Write the body
 
@@ -146,6 +159,7 @@ The skill is working if:
   human.
 - Each PR body fills every section of this skill's template and names what
   triggered it.
+- No PR is over the size limit unless its body says why it couldn't be split.
 - A code PR is a draft until its review's findings are fixed, so where a project skips
   CI on drafts, most PRs run it once.
 - The session subscribes to each PR it opens, and squash-merges it only after its checks

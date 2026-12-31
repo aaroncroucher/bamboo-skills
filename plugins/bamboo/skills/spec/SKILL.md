@@ -52,6 +52,12 @@ Does this task span multiple independent systems, or clearly require more than o
 session? If yes: define phases with explicit boundaries and `DependsOn` relationships
 before continuing. A phase that can't be described in one sentence is two phases.
 
+**Size each PR.** Estimate the shipped lines each phase will change, from the files it touches and
+how big similar work in this codebase was. Count them as "Size" in the
+[`pr` skill](../pr/SKILL.md) says, and split any phase over its limit, 800 unless the project sets
+another. Give moves, renames and formatting a PR of their own, ahead of the work that needs them.
+If a phase can't be split, say why beside its size.
+
 ### 4. Options
 
 Architecture decisions are already made in the approved architecture change doc —
@@ -87,8 +93,8 @@ Run /verify when all tasks are ticked.
 ```
 
 **Plan header:** goal, link to the approved architecture change doc, tech stack, global constraints, phase
-map (if phased), and where it differs from the doc's "Where each feature would live" table,
-with the reason (or "as the doc has it").
+map (if phased) with each PR's estimated size, or the one PR's size if not, and where it differs
+from the doc's "Where each feature would live" table, with the reason (or "as the doc has it").
 
 **Each task:**
 
@@ -147,6 +153,7 @@ Before presenting, verify:
 - Architecture update tasks present if the plan changes the architecture
 - All four clarifying areas from Step 1 are addressed in the plan
 - Each phase is independently completable
+- Every PR has an estimated size, and is within the limit or says why it can't be split
 
 ### 7. Save
 
@@ -180,6 +187,7 @@ The skill is working if:
 - Every plan gets an independent review, which checks every accepted ADR and the code,
   before approval is requested, and the artifact shows its findings
 - Every task has a red/green TDD structure
+- The plan gives a size for each PR, and none is over the limit without a reason
 - Architecture-changing plans include explicit `ARCHITECTURE.md` and ADR tasks, and ADR
   tasks go through the `adr` skill
 - The final task always references `/verify`
