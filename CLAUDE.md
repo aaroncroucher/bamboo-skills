@@ -38,9 +38,9 @@ After pushing a `claude/` branch, open its PR with the `bamboo:pr` skill.
 
 ## Before pushing
 
-- `claude plugin validate .` checks the plugin structure.
-- `python3 plugins/bamboo/hooks/tests/test_shell_guard.py` runs the shell merge
-  guard's cases, and `python3 plugins/bamboo/hooks/tests/test_guard_merge.py` the
-  merge tool guard's; each exits 1 on any failure.
-- `node --test plugins/bamboo/skills/architecture-review/tests/proposal.test.mjs` runs the
-  architecture map's tools against a small repository.
+Run `./check.sh`: the merge guards' cases, the architecture map's tests, `shellcheck` and
+`claude plugin validate`. CI runs the same script on every pull request (`.github/workflows/check.yml`),
+so add a new check there. Each test file also runs on its own; its first lines say how.
+
+The architecture map's scripts (`plugins/bamboo/skills/architecture-review/*.mjs`) are plain JavaScript.
+When you change one, add types to what you touch, as JSDoc.
