@@ -93,8 +93,8 @@ Run /verify when all tasks are ticked.
 ```
 
 **Plan header:** goal, link to the approved architecture change doc, tech stack, global constraints, phase
-map (if phased) with each PR's estimated size, or the one PR's size if not, and where it differs
-from the doc's "Where each feature would live" table, with the reason (or "as the doc has it").
+map (if phased) with each PR's estimated size, and where it differs from the doc's "Where each feature would live" table,
+with the reason (or "as the doc has it").
 
 **Each task:**
 
