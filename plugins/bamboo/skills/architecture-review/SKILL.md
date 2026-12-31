@@ -22,9 +22,11 @@ gives under its `Bamboo skills` heading. Without one, use the default shown.
 
 - Architecture docs: default `docs/architecture/`.
 - Plans: default `docs/plans/`.
+- Architecture view: default `bamboo/architecture-view.md`. Optional: how this project wants its
+  maps and reviews to look. Read it first if it exists.
 
-The tools live beside this file: `extract.mjs`, `build.mjs`, `viewer.html`, and the file
-formats in [review-format.md](review-format.md). The `architecture` skill uses the same tools
+The tools live beside this file: `extract.mjs`, `build.mjs`, `viewer.html`, what they
+import, and the file formats in [review-format.md](review-format.md). The `architecture` skill uses the same tools
 to map a change before it is built. Work in your scratchpad; nothing but the
 review record is committed.
 
@@ -40,7 +42,8 @@ as the last phase's merge. Confirm the range and its PRs with the human in one l
 ### 2. Extract the facts
 
 Write `config.json` (see the format): the repository's checkout (`repoDir`), the code's root
-and its top-level parts as path prefixes. Use `ARCHITECTURE.md` for the parts. Then run
+and its top-level parts as path prefixes. Leave out what the project's view file already says;
+without one, use `ARCHITECTURE.md` for the parts. Then run
 
 ```sh
 node <skill dir>/extract.mjs config.json > facts.json
@@ -55,7 +58,7 @@ Write `review.json` (see the format). Read the diffs, the PRs and the code; neve
 the plan. In particular:
 
 - Name every outside actor and runtime connection the build added or changed.
-- Arrange the top level, and any crowded level, in tiers.
+- Arrange any crowded level inside a part in tiers. The main map lays itself out.
 - Write `about` only where the code has no description.
 - Write a note for every changed top-level part and module.
 - Write one call tree per new workflow, tracing each call and return value in the code.
@@ -71,8 +74,8 @@ node <skill dir>/build.mjs <dir>
 ```
 
 `build.mjs` refuses a review that names an unknown node or a call without a return; fix what it
-lists. Publish `index.html` as an Artifact with `facts.json` and `review.json` as its files,
-and look at it once at phone width. Re-running a review of the same build updates the same
+lists. Publish `page/index.html` as an Artifact with the `facts.json` and `review.json` beside it
+as its files, and look at it once at phone width. Re-running a review of the same build updates the same
 artifact.
 
 ### 5. Post the summary in chat
@@ -105,6 +108,18 @@ Ask with `AskUserQuestion` (multi-select) which findings to act on. Write
 List only what the human chose; leave out dismissed findings. Open its PR with the `pr` skill.
 Each refactor then starts as its own task through the `architecture` skill.
 
+## When the human wants it shown differently
+
+Decide where the change belongs before making it:
+
+- **Only this project** (its layers, names, what to show first, data only it has): its view file, in
+  a PR to the project. Create the file if there is none. The format is in
+  [review-format.md](review-format.md).
+- **Any project** (how a tap behaves, a colour, a missing kind of information): these skills, in a
+  PR to their repository, described without naming the project.
+
+If you can't tell, treat it as the project's.
+
 ## Verification
 
 The skill is working if:
@@ -113,4 +128,5 @@ The skill is working if:
 - The map's facts come from `extract.mjs`, and `build.mjs` passes before anything is published.
 - Every workflow step and return was traced in the code.
 - The summary and findings appear in chat, not on the page.
+- Nothing about a project is in the skill, and a second review of it needs no layout work.
 - The committed review lists only the findings the human chose.

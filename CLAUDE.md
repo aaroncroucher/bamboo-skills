@@ -19,6 +19,11 @@ it in general terms:
 - Don't copy a project's code, docs, ADRs or commands. Use generic examples
   instead, such as `docs/decisions/x.md`, `a.md` or `the human`.
 
+If a skill needs to behave differently in one project, the skill gets a default that suits
+any project and reads the difference from a file in that project. For how architecture maps and
+reviews look, that is `bamboo/architecture-view.md`; other paths and settings go under
+`Bamboo skills` in the project's `CLAUDE.md`.
+
 ## Where things live
 
 - `plugins/bamboo/skills/<name>/SKILL.md` — one folder per skill.
@@ -38,4 +43,4 @@ After pushing a `claude/` branch, open its PR with the `bamboo:pr` skill.
   guard's cases, and `python3 plugins/bamboo/hooks/tests/test_guard_merge.py` the
   merge tool guard's; each exits 1 on any failure.
 - `node --test plugins/bamboo/skills/architecture-review/tests/proposal.test.mjs` runs the
-  architecture map's proposal tools against a small repository.
+  architecture map's tools against a small repository.

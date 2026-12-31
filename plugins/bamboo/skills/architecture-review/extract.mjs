@@ -10,6 +10,9 @@
 // (top-level parts of the system) as path prefixes under the root. Git runs at the
 // repository's top level, so the script works from any directory.
 //
+// What a project always says the same way (its root, parts and exclusions) can live in its
+// architecture view file instead: see review-format.md.
+//
 // With `proposal` (the path of a proposal.json, relative to the config file) it maps a
 // change nobody has built: "after" is the code at `base` with the proposed files and
 // imports added in memory, and `head` is not read. Nothing is written to the repository.
@@ -18,18 +21,16 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
+import { loadConfig } from './project-view.mjs';
 
 const configPath = process.argv[2];
 if (!configPath) { console.error('usage: node extract.mjs <config.json> > facts.json'); process.exit(2); }
-const config = JSON.parse(readFileSync(configPath, 'utf8'));
-const proposal = config.proposal
-  ? JSON.parse(readFileSync(path.resolve(path.dirname(path.resolve(configPath)), config.proposal), 'utf8'))
-  : null;
+const { config, from, top } = loadConfig(configPath);
+if (!config.containers) { console.error('config: no containers, here or in the project\'s view file'); process.exit(2); }
+const proposal = config.proposal ? JSON.parse(readFileSync(path.resolve(from, config.proposal), 'utf8')) : null;
 const base = config.base;
 const head = proposal ? base : config.head;
 const root = config.root && config.root !== '.' ? config.root.replace(/\/+$/, '') : '.';
-const repoDir = path.resolve(path.dirname(path.resolve(configPath)), config.repoDir ?? '.');
-const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: repoDir, encoding: 'utf8' }).trim();
 const git = (...args) => execFileSync('git', args, { cwd: top, encoding: 'utf8', maxBuffer: 1 << 28 });
 
 const CODE = /\.(ts|tsx|js|mjs|cjs|jsx|sql|tf|css|html)$/;
@@ -359,6 +360,7 @@ const out = {
   repo: config.repo,
   root,
   proposal: !!proposal,
+  catchAll: catchAll.id,
   base: { sha: git('rev-parse', '--short', base).trim(), label: config.baseLabel ?? base },
   head: { sha: git('rev-parse', '--short', head).trim(), label: config.headLabel ?? head },
   prs,

@@ -61,7 +61,9 @@ and return to the `architecture` skill.
 
 The doc's decisions, Modules table and acceptance stories bind the plan. Its diagram,
 "Where each feature would live" table and map are a best guess: placing a file elsewhere
-within the same module boundaries is not a deviation, but the plan says where it does.
+within the same module boundaries is not a deviation, but the plan says where it does. Its drafted
+interfaces, if it has them, are the starting point for each signature: refining one is not a
+deviation either, as long as what the module offers stays the same, and the plan says where.
 
 Present 2–3 options as a trade-off table plus short narrative. For each option:
 
