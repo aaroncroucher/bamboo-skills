@@ -149,7 +149,7 @@ The plugin has no `version` on purpose, so each install takes the latest commit 
 the marketplace `source` in the project's settings (or add the marketplace at that
 ref in the setup script).
 
-Check the structure with `claude plugin validate .` before pushing.
+Run `./check.sh` before pushing. CI runs it on every pull request.
 
 ## License
 

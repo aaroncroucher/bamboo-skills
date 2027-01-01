@@ -7,7 +7,8 @@ mkdir -p videos
 found=0
 while IFS= read -r -d '' webm; do
   name="$(basename "$(dirname "$webm")")"
-  ffmpeg -loglevel error -y -i "$webm" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "videos/$name.mp4"
+  # -nostdin: ffmpeg would otherwise read the list of recordings, and skip some.
+  ffmpeg -nostdin -loglevel error -y -i "$webm" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "videos/$name.mp4"
   echo "videos/$name.mp4"
   found=1
 done < <(find test-results -name '*.webm' -print0 | sort -z)

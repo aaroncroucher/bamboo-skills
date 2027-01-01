@@ -1,0 +1,30 @@
+name: check
+
+# The merge guard decides what agents may merge in every project that uses this plugin, so nothing
+# reaches main with a failing check. It also runs on main, where every new session installs from.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Pinned by commit: a tag can be moved to code nobody reviewed.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Only `claude plugin validate` needs it, which signs in to nothing. npm 12 runs a package's install script
+      # only when told to, and this one's puts the program in place.
+      - name: Install Claude Code
+        run: npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.358
+      - run: ./check.sh
