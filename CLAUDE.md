@@ -38,8 +38,8 @@ After pushing a `claude/` branch, open its PR with the `bamboo:pr` skill.
 
 ## Before pushing
 
-Run `./check.sh`: the merge guards' cases, the architecture map's tests, `shellcheck` and
-`claude plugin validate`. CI runs the same script on every pull request (`.github/workflows/check.yml`),
+Run `./check.sh`: the merge guards' cases, that `hooks.json` runs them, the architecture map's tests,
+`shellcheck` and `claude plugin validate`. CI runs the same script on every pull request (`.github/workflows/check.yml`),
 so add a new check there. Each test file also runs on its own; its first lines say how.
 
 The architecture map's scripts (`plugins/bamboo/skills/architecture-review/*.mjs`) are plain JavaScript.

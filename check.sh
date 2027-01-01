@@ -20,8 +20,10 @@ check() {
 mapfile -t scripts < <(git ls-files --cached --others --exclude-standard '*.sh')
 check 'merge guard' python3 plugins/bamboo/hooks/tests/test_guard_merge.py
 check 'shell merge guard' python3 plugins/bamboo/hooks/tests/test_shell_guard.py
+check 'guards switched on' python3 plugins/bamboo/hooks/tests/test_hooks_wired.py
 check 'architecture map' node --test plugins/bamboo/skills/architecture-review/tests/proposal.test.mjs
 check 'shellcheck' shellcheck "${scripts[@]}"
-check 'plugin structure' claude plugin validate .
+check 'marketplace' claude plugin validate .
+check 'plugin and its skills' claude plugin validate plugins/bamboo
 
 [ ${#failed[@]} -eq 0 ] || { printf 'Failed: %s\n' "${failed[@]}" >&2; exit 1; }
