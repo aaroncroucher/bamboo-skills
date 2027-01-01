@@ -42,7 +42,7 @@ jobs:
       run:
         working-directory: <app folder>
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
@@ -80,7 +80,7 @@ jobs:
         run: |
           echo "<write each value with: echo \"::add-mask::\$VALUE\"; echo \"NAME=\$VALUE\" >> \"\$GITHUB_ENV\">"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.choose.outputs.names != ''
         with:
           node-version: 22
@@ -110,7 +110,7 @@ jobs:
       - name: Upload the videos
         id: upload
         if: always() && steps.choose.outputs.names != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: walkthrough-videos
           path: <app folder>/<walkthroughs folder>/videos/

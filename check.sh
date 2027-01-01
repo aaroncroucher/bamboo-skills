@@ -4,6 +4,8 @@
 # Needs python3, node, shellcheck and claude (npm install -g @anthropic-ai/claude-code).
 set -u
 cd "$(dirname "$0")" || exit 1
+# Git sets these for the commands it runs, such as a hook's, and the map tests' own commits would then land here.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 failed=()
 check() {
@@ -17,7 +19,9 @@ check() {
   fi
 }
 
-mapfile -t scripts < <(git ls-files --cached --others --exclude-standard '*.sh')
+# Not mapfile: a Mac's own bash is too old for it.
+scripts=()
+while IFS= read -r script; do scripts+=("$script"); done < <(git ls-files --cached --others --exclude-standard '*.sh')
 check 'merge guard' python3 plugins/bamboo/hooks/tests/test_guard_merge.py
 check 'shell merge guard' python3 plugins/bamboo/hooks/tests/test_shell_guard.py
 check 'guards switched on' python3 plugins/bamboo/hooks/tests/test_hooks_wired.py
