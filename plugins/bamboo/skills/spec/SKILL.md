@@ -45,6 +45,9 @@ research. While in plan mode:
 - Read `ARCHITECTURE.md` (if present)
 - Scan the decisions folder(s) for relevant prior decisions
 - Research best practices for the problem domain
+- Look for outside assumptions the architecture doc's table doesn't cover, such as a command's flag
+  or a service's limit. Try each as step 2 of the [`architecture` skill](../architecture/SKILL.md)
+  says, before the plan rests on it
 
 ### 3. Scope check
 
@@ -95,6 +98,9 @@ Run /verify when all tasks are ticked.
 **Plan header:** goal, link to the approved architecture change doc, tech stack, global constraints, phase
 map (if phased) with each PR's estimated size, and where it differs from the doc's "Where each feature would live" table,
 with the reason (or "as the doc has it").
+
+**Outside assumptions:** a table in the [architecture template](../architecture/template.md)'s form,
+for any that planning found. Omit it if there are none.
 
 **Each task:**
 
@@ -150,6 +156,7 @@ Before presenting, verify:
 - No contradictions with existing ADRs
 - Every file the tasks create or change matches the doc's "Where each feature would live"
   table, or the plan header says where it differs
+- Every outside assumption was tried against the real thing, or accepted by the human by name
 - Architecture update tasks present if the plan changes the architecture
 - All four clarifying areas from Step 1 are addressed in the plan
 - Each phase is independently completable

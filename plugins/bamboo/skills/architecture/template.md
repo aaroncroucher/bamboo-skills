@@ -46,6 +46,14 @@ in numbers, and what would trigger acting on it]
 The signatures are drafted in [interfaces](YYYY-MM-DD-[slug]-interfaces.md). The plan may refine
 one, and says where it does.
 
+## Outside assumptions
+
+What this relies on from things we don't control, and what happened when each was tried.
+
+| We assume | What rests on it | How it was tried | Result |
+| --- | --- | --- | --- |
+| [how an outside tool, service or person behaves] | [the decision or story that fails if it's wrong] | [what was run, against which version, and when] | Held / held, except … / not tried: accepted by [the human], because … |
+
 ## Acceptance
 
 - **US-N [story title]** — Given [state], When [action], Then [observable outcome].
