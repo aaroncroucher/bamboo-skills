@@ -1,10 +1,11 @@
 # Independent review
 
-Every architecture doc and every plan gets one independent review after the author's
-self-review and before the human is asked to approve it. The author checks the ADRs
-they have in mind; a fresh reviewer finds the ones they never opened, and the flaws
-they can't see in their own work. See the ADR
-[Architecture docs and plans get an independent review before approval](https://github.com/aaroncroucher/bamboo-skills/blob/main/docs/decisions/2026-12-03-architecture-docs-and-plans-get-an-independent-review.md).
+Every architecture doc and every plan gets an independent review, and at most two rounds
+of it, after the author's self-review and before the human is asked to approve it. The
+author checks the ADRs they have in mind; a fresh reviewer finds the ones they never
+opened, and the flaws they can't see in their own work.
+See the ADR
+[Architecture docs and plans get at most two independent reviews before approval](https://github.com/aaroncroucher/bamboo-skills/blob/main/docs/decisions/2026-12-31-architecture-docs-and-plans-get-at-most-two-reviews.md).
 
 ## Run it
 
@@ -61,13 +62,16 @@ Do not edit any file.
 - A conflict with an accepted ADR is resolved one of three ways: change the doc; call it
   out as a decision for the human, with a reissue of the ADR through the `adr` skill; or
   show the reviewer misread, quoting both texts.
-- Run the review again after any material change to the doc, including an amendment
-  made after approval. A change that only rewords doesn't need it.
+- Run the review again after any material change to the doc, **up to two rounds in all**. Run a
+  third only while a blocking finding is still open. A change that only rewords doesn't need one.
+- After the last round, list any material change it didn't cover for the human, as unreviewed.
+- An amendment made after approval gets its own review, under the same limit.
 
 ## Show it
 
 The review artifact gets an **Independent review** section in its explainer:
 
+- how many rounds were run, and any change made since the last one;
 - how many accepted ADRs were checked, and each conflict found with how it was resolved;
 - the count of findings by rank, and one line per blocking or important finding saying
   how it was resolved.

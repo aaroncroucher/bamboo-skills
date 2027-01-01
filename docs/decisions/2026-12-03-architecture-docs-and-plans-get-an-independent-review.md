@@ -1,6 +1,6 @@
 # Architecture docs and plans get an independent review before approval
 
-- Status: Accepted
+- Status: Superseded by [Architecture docs and plans get at most two independent reviews before approval](2026-12-31-architecture-docs-and-plans-get-at-most-two-reviews.md)
 - Date: 2026-12-03
 
 ## Context
